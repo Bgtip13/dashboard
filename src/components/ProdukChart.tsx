@@ -1,4 +1,5 @@
 "use client";
+import { motion } from "framer-motion";
 import BrandLogo from "@/components/BrandLogo";
 import RingGauge from "@/components/RingGauge";
 import { rp, rpShort } from "@/lib/utils";
@@ -35,6 +36,37 @@ export default function ProdukChart({ config }: { config: ProdukChartConfig }) {
         : `${rpShort(it.penjualan)} · ${it.qty.toLocaleString("id-ID")} qty`;
 
   if (items.length === 0) return <p className="py-12 text-center text-slate-500">Tidak ada data barang.</p>;
+
+  // Barang terlaris: daftar bar ringkas (nama kiri, nilai kanan, bar tipis di bawahnya)
+  if (config.metric === "laris") {
+    const judul = acuan === "nota" ? "paling sering muncul di nota" : acuan === "toko" ? "muncul di paling banyak toko" : "muncul di paling banyak hari";
+    return (
+      <div className="mx-auto max-w-3xl">
+        <p className="mb-5 text-[0.95rem] text-slate-500">Top {items.length} produk {judul}</p>
+        <div className="space-y-5">
+          {items.map((it, i) => (
+            <div key={`${it.name}-${i}`} title={`${it.name}\nPenjualan: ${rp(it.penjualan)} · Qty: ${it.qty.toLocaleString("id-ID")}\nNota: ${it.nota} · Toko: ${it.toko} · Hari: ${it.hari}`}>
+              <div className="flex items-center justify-between gap-4">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <BrandLogo brand={it.brand} size={24} />
+                  <span className="truncate text-[1.02rem] font-medium">{it.name}</span>
+                </span>
+                <span className="shrink-0 text-[1.02rem] font-semibold tabular-nums">
+                  {it.value.toLocaleString("id-ID")} <span className="text-[0.82rem] font-normal text-slate-500">{ACUAN_LABEL[acuan]}</span>
+                </span>
+              </div>
+              <div className="mt-2 h-2.5 overflow-hidden rounded-full" style={{ background: "var(--grid-line)" }}>
+                <motion.div initial={{ width: 0 }} animate={{ width: `${(it.value / max) * 100}%` }}
+                  transition={{ duration: 0.8, delay: i * 0.04, ease: "easeOut" }}
+                  className="h-full rounded-full" style={{ background: "var(--lime-deep)" }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       {items.map((it, i) => (

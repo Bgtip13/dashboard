@@ -60,14 +60,14 @@ function optionDual(cfg: ProdukTrenConfig & { dual: NonNullable<ProdukTrenConfig
         itemStyle: { color: isDark ? "rgba(220,245,95,0.35)" : "rgba(29,78,216,0.2)", borderRadius: [6, 6, 0, 0] },
         label: {
           show: cfg.labels.length <= 15, position: "insideBottom", color: strong, fontSize: 16, fontWeight: 600,
-          formatter: (p) => (p.value == null || (cfg.harian && p.value === 0) ? "" : Number(p.value).toLocaleString("id-ID")),
+          formatter: (p) => (p.value == null || p.value === 0 ? "" : Number(p.value).toLocaleString("id-ID")),
         },
       },
       {
         name: "Penjualan", type: "line", yAxisIndex: 0, data: cfg.dual.penjualan, connectNulls: false, symbol: "circle", symbolSize: cfg.labels.length > 31 ? 6 : 10,
         lineStyle: { width: 2.5, color: (isDark ? "#dcf55f" : "#1d4ed8") },
         itemStyle: { color: isDark ? "#dcf55f" : "#1d4ed8", borderColor: (isDark ? "#dcf55f" : "#1d4ed8"), borderWidth: 2 },
-        label: { show: cfg.labels.length <= 15, position: "top", color: strong, fontSize: 17, fontWeight: 600, formatter: (p) => (p.value == null || (cfg.harian && p.value === 0) ? "" : uang(Number(p.value))) },
+        label: { show: cfg.labels.length <= 15, position: "top", color: strong, fontSize: 17, fontWeight: 600, formatter: (p) => (p.value == null || p.value === 0 ? "" : uang(Number(p.value))) },
       },
     ],
     animationDuration: 800, animationDurationUpdate: 600, animationEasingUpdate: "cubicOut",
@@ -109,7 +109,7 @@ function option(cfg: ProdukTrenConfig, isDark: boolean, full: boolean): EChartsO
           { offset: 0, color: isDark ? "rgba(220,245,95,0.25)" : "rgba(29,78,216,0.16)" }, { offset: 1, color: "rgba(21,22,26,0.0)" },
         ]),
       },
-      label: { show: cfg.labels.length <= 15, position: "top", color: strong, fontSize: 17, fontWeight: 600, formatter: (p) => (p.value == null || (cfg.harian && p.value === 0) ? "" : fmt(Number(p.value))) },
+      label: { show: cfg.labels.length <= 15, position: "top", color: strong, fontSize: 17, fontWeight: 600, formatter: (p) => (p.value == null || p.value === 0 ? "" : fmt(Number(p.value))) },
     }],
     animationDuration: 800, animationDurationUpdate: 600, animationEasingUpdate: "cubicOut",
   };
