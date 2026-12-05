@@ -18,7 +18,8 @@ import KomposisiToko from "@/features/dap/KomposisiToko";
 import HilangPerKabupaten from "@/features/dap/HilangPerKabupaten";
 import CountUp from "@/components/CountUp";
 import Icn from "@/components/Icn";
-import { FilterBar, FilterGroup, FilterPills, FilterSelect, FilterSearch } from "@/components/FilterBar";
+import { FilterBar, FilterGroup, FilterPills, FilterSelect, FilterSearch, FilterMulti } from "@/components/FilterBar";
+import Collapsible from "@/components/Collapsible";
 import { DAP_SORT_KEYS } from "@/lib/asisten";
 import type { DapRow } from "@/lib/types";
 
@@ -92,6 +93,9 @@ function DapPageContent() {
   const [kab, setKab] = useState(() => (sp.get("kab") ?? "").trim() || "ALL");
   const [kec, setKec] = useState(() => (sp.get("kec") ?? "").trim() || "ALL");
   const [q, setQ] = useState(() => sp.get("q") ?? "");
+  const csv = (k: string) => (sp.get(k) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const [kelasT, setKelasT] = useState<string[]>(() => csv("kelasToko"));
+  const [kelasB, setKelasB] = useState<string[]>(() => csv("kelasByr"));
   const [monthIdx, setMonthIdx] = useState(() => {
     const raw = (sp.get("bulan") ?? "").trim();
     if (/^\d{1,2}$/.test(raw)) {
@@ -122,27 +126,43 @@ function DapPageContent() {
   const initialSort = (DAP_SORT_KEYS as readonly string[]).includes(sortParam) ? sortParam : null;
   const initialDir = (sp.get("arah") ?? "").toLowerCase() === "asc" ? 1 : -1;
 
-  const areas = useMemo(() => Array.from(new Set(all.map((r) => r.area).filter(Boolean))).sort(), [all]);
-  // Filter wilayah yang tidak ada di sheet (mis. sisa perintah asisten) otomatis dianggap "ALL"
-  const areaEff = area !== "ALL" && areas.length > 0 && !areas.includes(area) ? "ALL" : area;
-  const kabs = useMemo(() => Array.from(new Set(all.filter((r) => areaEff === "ALL" || r.area === areaEff).map((r) => r.kabupaten).filter(Boolean))).sort(), [all, areaEff]);
-  const kabEff = kab !== "ALL" && kabs.length > 0 && !kabs.includes(kab) ? "ALL" : kab;
-  const kecs = useMemo(() => Array.from(new Set(all.filter((r) => (areaEff === "ALL" || r.area === areaEff) && (kabEff === "ALL" || r.kabupaten === kabEff)).map((r) => r.kecamatan).filter(Boolean))).sort(), [all, areaEff, kabEff]);
-  const kecEff = kec !== "ALL" && kecs.length > 0 && !kecs.includes(kec) ? "ALL" : kec;
+  // ---- Filter dinamis: opsi tiap filter dihitung dari baris yang lolos SEMUA filter lain ----
+  const kT = (r: DapRow) => r.kelasToko || "-";
+  const kB = (r: DapRow) => r.kelasByr || "-";
+  const valid = (v: string, list: string[]) => (v !== "ALL" && list.length > 0 && !list.includes(v) ? "ALL" : v);
+  const allAreas = useMemo(() => Array.from(new Set(all.map((r) => r.area).filter(Boolean))), [all]);
+  const allKabs = useMemo(() => Array.from(new Set(all.map((r) => r.kabupaten).filter(Boolean))), [all]);
+  const allKecs = useMemo(() => Array.from(new Set(all.map((r) => r.kecamatan).filter(Boolean))), [all]);
+  const areaEff = valid(area, allAreas);
+  const kabEff = valid(kab, allKabs);
+  const kecEff = valid(kec, allKecs);
+  const terms = useMemo(() => q.trim().toLowerCase().split(/\s+/).filter(Boolean), [q]);
+  type FK = "area" | "kab" | "kec" | "kt" | "kb";
+  const pass = (r: DapRow, skip?: FK) => {
+    if (skip !== "area" && areaEff !== "ALL" && r.area !== areaEff) return false;
+    if (skip !== "kab" && kabEff !== "ALL" && r.kabupaten !== kabEff) return false;
+    if (skip !== "kec" && kecEff !== "ALL" && r.kecamatan !== kecEff) return false;
+    if (skip !== "kt" && kelasT.length && !kelasT.includes(kT(r))) return false;
+    if (skip !== "kb" && kelasB.length && !kelasB.includes(kB(r))) return false;
+    if (terms.length === 0) return true;
+    const hay = [r.toko, r.area, r.kabupaten, r.kecamatan, r.adm, r.kelasToko, r.kelasByr, r.status, r.bulanPasif].join(" ").toLowerCase();
+    return terms.every((t) => hay.includes(t));
+  };
+  const optFor = (skip: FK, get: (r: DapRow) => string) => {
+    const m = new Map<string, number>();
+    for (const r of all) if (pass(r, skip)) { const v = get(r); if (v) m.set(v, (m.get(v) ?? 0) + 1); }
+    return m;
+  };
+  const withSel = (m: Map<string, number>, sel: string[]) => { for (const v of sel) if (!m.has(v)) m.set(v, 0); return m; };
+  const areas = Array.from(withSel(optFor("area", (r) => r.area), areaEff === "ALL" ? [] : [areaEff]).keys()).sort();
+  const kabs = Array.from(withSel(optFor("kab", (r) => r.kabupaten), kabEff === "ALL" ? [] : [kabEff]).keys()).sort();
+  const kecs = Array.from(withSel(optFor("kec", (r) => r.kecamatan), kecEff === "ALL" ? [] : [kecEff]).keys()).sort();
+  const urutKelas = (a: string, b: string) => a.localeCompare(b, "id");
+  const kelasTOpts = Array.from(withSel(optFor("kt", kT), kelasT).entries()).sort((a, b) => urutKelas(a[0], b[0])).map(([value, count]) => ({ value, count }));
+  const kelasBOpts = Array.from(withSel(optFor("kb", kB), kelasB).entries()).sort((a, b) => urutKelas(a[0], b[0])).map(([value, count]) => ({ value, count }));
 
   // baris sebelum filter transaksi (dipakai untuk menghitung angka di chip filter)
-  const baseRows = useMemo(() => {
-    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return all.filter((r) => {
-      if (areaEff !== "ALL" && r.area !== areaEff) return false;
-      if (kabEff !== "ALL" && r.kabupaten !== kabEff) return false;
-      if (kecEff !== "ALL" && r.kecamatan !== kecEff) return false;
-      if (terms.length === 0) return true;
-      const hay = [r.toko, r.area, r.kabupaten, r.kecamatan, r.adm, r.kelasToko, r.kelasByr, r.status, r.bulanPasif]
-        .join(" ").toLowerCase();
-      return terms.every((t) => hay.includes(t));
-    });
-  }, [all, areaEff, kabEff, kecEff, q]);
+  const baseRows = all.filter((r) => pass(r));
 
   const segBase = useMemo(() => ringkasSegmentasi(baseRows, monthIdx), [baseRows, monthIdx]);
   const segTren = useMemo(() => ringkasTren(baseRows, monthIdx), [baseRows, monthIdx]);
@@ -167,13 +187,13 @@ function DapPageContent() {
   const omset = rows.reduce((s, r) => s + r.omsetYtd, 0);
 
   // PCP memakai target resmi dari sheet Bulanan; saat filter toko aktif, pakai jumlah target toko terfilter
-  const storeScoped = trx !== "ALL" || q.trim() !== "" || kecEff !== "ALL" || kabEff !== "ALL";
-  const totalTarget = useMemo(() => {
+  const storeScoped = trx !== "ALL" || q.trim() !== "" || kecEff !== "ALL" || kabEff !== "ALL" || kelasT.length > 0 || kelasB.length > 0;
+  const totalTarget = (() => {
     if (storeScoped) return sumStoreTarget;
     const mrows = monthly?.rows ?? [];
     const hit = mrows.find((r) => (areaEff === "ALL" ? r.area === "GLOBAL" : r.area === areaEff));
     return hit && hit.target > 0 ? hit.target : sumStoreTarget;
-  }, [monthly, areaEff, storeScoped, sumStoreTarget]);
+  })();
   const lossPct = totalTarget ? (seg.hilangNominal / totalTarget) * 100 : 0;
 
   const pcp = totalTarget ? (act / totalTarget) * 100 : 0;
@@ -238,6 +258,10 @@ function DapPageContent() {
               <option value="ALL">Semua Kecamatan</option>
               {kecs.map((k) => <option key={k} value={k}>{k}</option>)}
             </FilterSelect>
+          </FilterGroup>
+          <FilterGroup label="Kelas">
+            <FilterMulti label="Kelas Toko" values={kelasT} onChange={setKelasT} options={kelasTOpts} />
+            <FilterMulti label="Kelas Bayar" values={kelasB} onChange={setKelasB} options={kelasBOpts} />
           </FilterGroup>
           <FilterGroup grow>
             <FilterSearch value={q} onChange={setQ} placeholder="🔍 Cari toko / ADM / status…" />
@@ -396,19 +420,12 @@ function DapPageContent() {
       </div>
 
       <div className="dap-insight-grid grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-5">
-          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-            <p className="lbl">Komposisi Toko · {MONTHS[monthIdx]}</p>
-            <p className="text-[0.8rem] text-slate-500">{seg.tanpa.toko} toko tanpa transaksi ({seg.pctTokoTanpa.toFixed(1)}%)</p>
-          </div>
+        <Collapsible title={`Komposisi Toko · ${MONTHS[monthIdx]}`}
+          meta={<>{seg.tanpa.toko} toko tanpa transaksi ({seg.pctTokoTanpa.toFixed(1)}%)</>}>
           <KomposisiToko ringkas={seg} />
-        </div>
+        </Collapsible>
 
-        <div className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-5">
-          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-            <p className="lbl">Top 8 Kabupaten · Nominal Hilang</p>
-            <p className="text-[0.8rem] text-slate-500">{seg.hilangToko} toko · {rpShort(seg.hilangNominal)}</p>
-          </div>
+        <Collapsible title="Top 8 Kabupaten · Nominal Hilang" meta={<>{seg.hilangToko} toko · {rpShort(seg.hilangNominal)}</>}>
           {lossKab.length > 0 ? (
             <HilangPerKabupaten data={lossKab} />
           ) : (
@@ -416,7 +433,7 @@ function DapPageContent() {
               Belum ada nominal hilang pada filter ini.
             </div>
           )}
-        </div>
+        </Collapsible>
       </div>
 
       {selected && (

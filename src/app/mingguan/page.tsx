@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { fetchWeekly, fetchMonthly } from "@/lib/api";
+import { fetchWeekly, fetchMonthly, fetchDaily } from "@/lib/api";
 import { badgeTone, getBadge } from "@/lib/badge";
 import { useTheme } from "@/app/providers";
 import { rp } from "@/lib/utils";
-import WeeklyChart, { type ChartConfig } from "@/features/weekly/WeeklyChart";
+import VelocityChart, { AREA_DAYS, weekDaySums } from "@/features/weekly/VelocityChart";
 import WeeklyTable from "@/features/weekly/WeeklyTable";
 import PageHeader from "@/components/PageHeader";
 import CountUp from "@/components/CountUp";
@@ -41,6 +41,7 @@ function MingguanPageContent() {
   const { isDark } = useTheme();
   const { data, isLoading } = useQuery({ queryKey: ["weekly"], queryFn: fetchWeekly });
   const { data: monthly } = useQuery({ queryKey: ["monthly"], queryFn: fetchMonthly });
+  const { data: daily, isLoading: dailyLoading } = useQuery({ queryKey: ["daily"], queryFn: fetchDaily });
   const [area, setArea] = useState<Area>(() => {
     const raw = (sp.get("area") ?? "").toUpperCase();
     return (AREAS as readonly string[]).includes(raw) ? (raw as Area) : "GLOBAL";
@@ -65,16 +66,6 @@ function MingguanPageContent() {
       : [area];
   }, [data, area]);
 
-  const config: ChartConfig = useMemo(() => {
-    const values: Record<string, number[]> = {};
-    for (const a of areas) {
-      values[a] = weekIdx.map((w) =>
-        rows.filter((r) => r.area === a).reduce((s, r) => s + (r.act[w] ?? 0), 0)
-      );
-    }
-    return { weeks: weekIdx.map((w) => WEEKS[w]), areas, values };
-  }, [rows, areas, weekIdx]);
-
   /** Target Periode:
    *  week = ALL   -> target bulanan (sama dengan halaman Bulanan utk area terpilih)
    *  week = M1-M5 -> gabungan target mingguan area terpilih (GLOBAL = SOLO+DIY+SEMARANG+TAB) */
@@ -91,14 +82,15 @@ function MingguanPageContent() {
     return rows.reduce((s, r) => s + (r.targetPerMinggu ?? 0), 0) * weekIdx.length;
   }, [week, monthly, area, rows, weekIdx]);
   const act = rows.reduce((s, r) => s + weekIdx.reduce((t, w) => t + (r.act?.[w] ?? 0), 0), 0);
-  const cumulativeConfig: ChartConfig = useMemo(() => {
-    const values: Record<string, number[]> = {};
-    for (const a of areas) {
-      let total = 0;
-      values[a] = weekIdx.map((w) => { total += rows.filter((r) => r.area === a).reduce((sum, r) => sum + (r.act[w] ?? 0), 0); return total; });
-    }
-    return { weeks: weekIdx.map((w) => WEEKS[w]), areas, values };
-  }, [rows, areas, weekIdx]);
+  /** Area yang punya data harian (TAB tidak) */
+  const velAreas = useMemo(() => areas.filter((a) => a in AREA_DAYS), [areas]);
+  const targetArea = (a: string) => (data?.rows ?? []).filter((r) => r.area === a).reduce((sum, r) => sum + (r.targetPerMinggu ?? 0), 0);
+  const progres = velAreas.map((a) => {
+    const t = targetArea(a) * weekIdx.length;
+    const parts = weekIdx.map((w) => weekDaySums(daily, a, w));
+    const s1 = parts.reduce((x, p) => x + p.s1, 0), s2 = parts.reduce((x, p) => x + p.s2, 0);
+    return { a, t, s1, s2, d1: AREA_DAYS[a][0], d2: AREA_DAYS[a][1], pct: t ? ((s1 + s2) / t) * 100 : 0 };
+  });
   const pcp = tgt ? (act / tgt) * 100 : 0;
   const badge = getBadge(pcp);
 
@@ -141,9 +133,27 @@ function MingguanPageContent() {
         </motion.div>
       </div>
 
-      <section className="weekly-chart-grid">
-        <article className="weekly-chart-panel weekly-chart-primary"><div className="chart-panel-heading"><div><span className="lbl">SALES VELOCITY</span><h2>Penjualan per minggu</h2><p>Kecepatan penjualan setiap area pada minggu terpilih.</p></div><span className="chart-panel-tag">AKTUAL</span></div><WeeklyChart config={config} /></article>
-        <article className="weekly-chart-panel"><div className="chart-panel-heading"><div><span className="lbl">CUMULATIVE PERFORMANCE</span><h2>Akumulasi penjualan</h2><p>Perjalanan total penjualan dari awal periode.</p></div><span className="chart-panel-tag chart-panel-tag-lime">KUMULATIF</span></div><WeeklyChart config={cumulativeConfig} /></article>
+      <section className="weekly-chart-grid weekly-chart-single">
+        <article className="weekly-chart-panel weekly-chart-primary">
+          <div className="chart-panel-heading"><div><span className="lbl">SALES VELOCITY</span><h2>Progres target mingguan</h2><p>SOLO (Senin + Kamis), DIY (Selasa + Jumat), SEMARANG (Rabu + Sabtu). Warna gelap = hari pertama, warna terang = tambahan hari kedua.</p></div><span className="chart-panel-tag">HARIAN</span></div>
+          {velAreas.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Area ini tidak memiliki data harian.</p>
+            : dailyLoading ? <p className="py-10 text-center text-sm text-slate-500">Memuat data harian…</p>
+            : <VelocityChart daily={daily} areas={velAreas} weekIdx={weekIdx} weekLabels={[...WEEKS]} targetOf={targetArea} />}
+          {velAreas.length > 0 && !dailyLoading && (
+            <div className="vel-progress">
+              {progres.map((p) => (
+                <div key={p.a} className="vel-row">
+                  <div className="vel-head"><b>{p.a}</b><span>{rp(p.s1 + p.s2)} <em>/ {p.t ? rp(p.t) : "target belum diisi"}</em></span><strong>{p.pct.toFixed(1)}%</strong></div>
+                  <div className="vel-track">
+                    <i className="vel-a" style={{ width: `${p.t ? Math.min((p.s1 / p.t) * 100, 100) : 0}%`, background: p.a === "SOLO" ? "#1d4ed8" : p.a === "DIY" ? "#0f766e" : "#6d28d9" }} />
+                    <i className="vel-b" style={{ width: `${p.t ? Math.min((p.s2 / p.t) * 100, Math.max(100 - (p.s1 / p.t) * 100, 0)) : 0}%`, background: p.a === "SOLO" ? "#60a5fa" : p.a === "DIY" ? "#2dd4bf" : "#a78bfa" }} />
+                  </div>
+                  <div className="vel-foot"><span>{p.d1.charAt(0) + p.d1.slice(1).toLowerCase()}: {rp(p.s1)}</span><span>{p.d2.charAt(0) + p.d2.slice(1).toLowerCase()}: {rp(p.s2)}</span></div>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
       </section>
       <section className="weekly-table-section"><div className="section-heading"><div><div className="lbl">WEEKLY BREAKDOWN</div><h2>Rincian per area</h2><p>Perbandingan target dan aktual berdasarkan minggu.</p></div><span className="section-index">DATA DETAIL</span></div><WeeklyTable rows={rows} weekIdx={weekIdx} /></section>
     </div>

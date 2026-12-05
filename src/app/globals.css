@@ -34,29 +34,33 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 /* ===== Token tema: netral abu-perak + aksen lime (sesuai video) ===== */
 :root {
-  --app-bg: #e5e6eb;
-  --app-fg: #15161a;
-  --ink: #15161a;
-  --ink-2: #2a2c33;
-  --muted: #7d808a;
-  --lime: #dcf55f;
-  --lime-deep: #c4e229;
+  --app-bg: #ffffff;
+  --app-fg: #0f172a;
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --muted: #64748b;
+  --lime: #2563eb;
+  --lime-deep: #1d4ed8;
+  --on-accent: #ffffff;
   --danger: #ee5a4e;
-  --card-bg: #f3f4f7;
-  --card-inner: #e9ebef;
-  --card-border: rgba(255, 255, 255, 0.85);
-  --card-shadow: 0 1px 0 rgba(255,255,255,0.9) inset, 0 14px 34px -16px rgba(32, 34, 44, 0.22), 0 2px 6px rgba(32, 34, 44, 0.05);
+  --card-bg: #f8fafc;
+  --card-inner: #f1f5f9;
+  --card-border: #e2e8f0;
+  --card-shadow: 0 1px 2px rgba(15,23,42,0.05), 0 10px 28px -18px rgba(15,23,42,0.18);
   --card-shadow-hover: 0 1px 0 rgba(255,255,255,0.9) inset, 0 20px 42px -16px rgba(32, 34, 44, 0.3), 0 3px 10px rgba(32, 34, 44, 0.07);
   --raised: #ffffff;
-  --raised-shadow: 0 1px 0 #fff inset, 0 3px 10px -2px rgba(32, 34, 44, 0.16), 0 1px 2px rgba(32, 34, 44, 0.08);
-  --panel-bg: #eceef2;
-  --nav-bg: #eceef2;
+  --raised-shadow: 0 1px 2px rgba(15,23,42,0.08), 0 2px 8px -3px rgba(15,23,42,0.12);
+  --panel-bg: #f8fafc;
+  --nav-bg: #f8fafc;
   --pop-bg: #ffffff;
   --rail-bg: linear-gradient(180deg, #25262b, #121316);
-  --grid-line: rgba(21, 22, 26, 0.09);
-  --glow: 21, 22, 26;
+  --grid-line: rgba(15, 23, 42, 0.10);
+  --glow: 37, 99, 235;
 }
 html.dark {
+  --lime: #dcf55f;
+  --lime-deep: #c4e229;
+  --on-accent: #15161a;
   --app-bg: #111215;
   --app-fg: #eceef2;
   --ink: #eceef2;
@@ -126,22 +130,22 @@ html:not(.dark) [class~="hover:border-white/20"]:hover { border-color: rgba(21, 
 html:not(.dark) [class~="ring-white/10"] { --tw-ring-color: rgba(21, 22, 26, 0.1); }
 
 html:not(.dark) [class~="text-slate-100"] { color: #15161a; }
-html:not(.dark) [class~="text-slate-200"] { color: #22242a; }
-html:not(.dark) [class~="text-slate-300"] { color: #3a3d46; }
-html:not(.dark) [class~="text-slate-400"] { color: #6b6e78; }
-html:not(.dark) [class~="text-slate-500"] { color: #858892; }
-html:not(.dark) [class~="text-slate-600"] { color: #858892; }
+html:not(.dark) [class~="text-slate-200"] { color: #1e293b; }
+html:not(.dark) [class~="text-slate-300"] { color: #334155; }
+html:not(.dark) [class~="text-slate-400"] { color: #475569; }
+html:not(.dark) [class~="text-slate-500"] { color: #64748b; }
+html:not(.dark) [class~="text-slate-600"] { color: #64748b; }
 
 /* aksen: semua "indigo" jadi ink (terang) / lime (gelap); status tetap berwarna tapi lebih kalem */
 html:not(.dark) [class~="text-indigo-200"], html:not(.dark) [class~="text-indigo-300"],
 html:not(.dark) [class~="hover:text-indigo-200"]:hover, html:not(.dark) [class~="hover:text-indigo-300"]:hover { color: #15161a; }
-html:not(.dark) [class~="text-cyan-300"] { color: #3a3d46; }
-html:not(.dark) [class~="text-sky-300"] { color: #3a3d46; }
-html:not(.dark) [class~="text-emerald-300"] { color: #4a6b05; }
-html:not(.dark) [class~="text-amber-300"] { color: #8a6a0a; }
+html:not(.dark) [class~="text-cyan-300"] { color: #334155; }
+html:not(.dark) [class~="text-sky-300"] { color: #334155; }
+html:not(.dark) [class~="text-emerald-300"] { color: #047857; }
+html:not(.dark) [class~="text-amber-300"] { color: #1d4ed8; }
 html:not(.dark) [class~="text-rose-300"], html:not(.dark) [class~="text-red-300"] { color: #cc3a2f; }
 html:not(.dark) [class~="text-orange-300"] { color: #b8541a; }
-html:not(.dark) [class~="text-yellow-300"] { color: #8a6a0a; }
+html:not(.dark) [class~="text-yellow-300"] { color: #1d4ed8; }
 html:not(.dark) [class~="hover:text-slate-200"]:hover { color: #15161a; }
 
 /* pil terpilih (segmented control): putih terangkat */
@@ -669,3 +673,62 @@ html.dark .dap-status--lancar { background:rgba(196,226,41,.18); border-color:rg
 html.dark .dap-status--pasif  { background:rgba(248,113,113,.16); border-color:rgba(248,113,113,.38); color:#fca5a5; }
 html.dark .dap-status--baru   { background:rgba(169,172,182,.16); border-color:rgba(169,172,182,.34); color:#d6d8de; }
 html.dark .dap-status--netral { background:rgba(148,163,184,.12); border-color:rgba(148,163,184,.28); color:#cbd5e1; }
+
+
+/* =====================================================================
+   TEMA TERANG — putih bersih, abu bernuansa biru-slate, aksen biru
+   (mode gelap tidak diubah)
+   ===================================================================== */
+html:not(.dark) .app-bg { background: #ffffff; }
+html:not(.dark) .chip-lime,
+html:not(.dark) .lime-dot,
+html:not(.dark) .st-ok,
+html:not(.dark) .monthly-callout-icon,
+html:not(.dark) .page-pengguna .pengguna-create button[type="submit"] { background: var(--lime); color: #fff; }
+html:not(.dark) .lime-dot { box-shadow: 0 0 0 3px rgba(37,99,235,.22); }
+html:not(.dark) .st-ok::before { background: #fff; opacity: .8; }
+html:not(.dark) ::selection { background: #bfdbfe; color: #0f172a; }
+html:not(.dark) .card-hl { box-shadow: 0 0 0 5px rgba(37,99,235,.28), var(--card-shadow) !important; }
+html:not(.dark) .monthly-progress-track > div,
+html:not(.dark) .area-performance-track span { background: linear-gradient(90deg, #1d4ed8, #60a5fa); box-shadow: none; }
+html:not(.dark) .chart-panel-tag-lime { background: rgba(37,99,235,.12); color: #1d4ed8; }
+html:not(.dark) .dashboard-insight-main { background: linear-gradient(115deg, var(--card-bg) 0%, var(--card-bg) 68%, #eff6ff 100%); }
+html:not(.dark) .dashboard-pulse { background: #2563eb; box-shadow: 0 0 0 5px rgba(37,99,235,.18); }
+html:not(.dark) .page-catatan .catatan-editor [contenteditable="true"]:focus { box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+html:not(.dark) .metric-lime { --metric-accent: #2563eb; }
+html:not(.dark) .metric-amber { --metric-accent: #0ea5e9; }
+html:not(.dark) .seg { background: #f1f5f9; box-shadow: inset 0 1px 2px rgba(15,23,42,.06); }
+html:not(.dark) .btn-ink { background: #1d4ed8; box-shadow: 0 8px 18px -8px rgba(29,78,216,.55); }
+html:not(.dark) .rail { background: linear-gradient(180deg, #1e3a8a, #172554); }
+html:not(.dark) [class~="bg-indigo-500/25"] { background-color: #2563eb; box-shadow: 0 6px 16px -6px rgba(37,99,235,.5); }
+html:not(.dark) [class~="bg-indigo-500/25"][class~="text-indigo-200"] { color: #fff; }
+html:not(.dark) [class~="text-indigo-200"], html:not(.dark) [class~="text-indigo-300"] { color: #1e293b; }
+html:not(.dark) .num-accent { color: #1d4ed8; }
+html:not(.dark) table, html:not(.dark) .tbl-scroll { --tbl-line: #e2e8f0; }
+html:not(.dark) thead th { color: #475569; }
+html:not(.dark) [class~="border-white/5"], html:not(.dark) [class~="border-white/10"] { border-color: #e2e8f0; }
+html:not(.dark) [class~="bg-white/5"] { background-color: #f1f5f9; }
+html:not(.dark) [class~="bg-white/10"] { background-color: #e2e8f0; }
+
+/* ===== Gauge bulat (Bulanan) ===== */
+.gauge-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--workspace-gap,14px); }
+.gauge-grid-area { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); }
+.gauge-card { display:flex; flex-direction:column; align-items:center; gap:12px; padding:20px 16px; text-align:center; border:1px solid var(--card-border); border-radius:22px; background:var(--card-bg); box-shadow:var(--card-shadow); }
+.gauge-val { font-size:1.55rem; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; line-height:1.05; }
+.gauge-pct { margin-top:3px; font-size:.72rem; color:var(--muted); font-family:var(--font-mono); }
+.gauge-card .metric-note { font-size:.86rem; color:var(--ink-2); }
+.gauge-detail { font-size:.76rem; color:var(--muted); }
+@media (max-width:1100px){ .gauge-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:520px){ .gauge-grid { grid-template-columns:1fr 1fr; gap:9px; } .gauge-card{padding:14px 8px} }
+html:not(.dark) .monthly-overview-copy { background: radial-gradient(ellipse at 10% 0%, rgba(37,99,235,.08), transparent 58%); }
+.metric-blue { --metric-accent:#5b9ee8; } .metric-violet { --metric-accent:#9b83e8; }
+html:not(.dark) .metric-blue { --metric-accent:#0ea5e9; } html:not(.dark) .metric-violet { --metric-accent:#6366f1; }
+
+/* ===== Sales Velocity (Mingguan) ===== */
+.weekly-chart-single { grid-template-columns: 1fr !important; }
+.vel-progress { display:grid; gap:16px; margin-top:18px; padding-top:18px; border-top:1px solid var(--card-border); }
+.vel-head { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; font-size:.95rem; }
+.vel-head b { font-size:1.02rem; } .vel-head span { color:var(--ink-2); } .vel-head em { color:var(--muted); font-style:normal; } .vel-head strong { margin-left:auto; font-size:1.15rem; font-variant-numeric:tabular-nums; }
+.vel-track { display:flex; height:12px; margin:8px 0 6px; overflow:hidden; border-radius:99px; background:var(--grid-line); }
+.vel-track i { display:block; height:100%; transition:width .9s ease; }
+.vel-foot { display:flex; gap:18px; flex-wrap:wrap; font-size:.82rem; color:var(--muted); }

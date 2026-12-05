@@ -1,10 +1,16 @@
 import { parseCsv, parseNum } from "./csv";
-import type { DapPayload, DapRow, MonthlyPayload, MonthlyRow, WeeklyPayload, WeeklyRow } from "./types";
+import type { DailyArea, DailyPayload, DapPayload, DapRow, MonthlyPayload, MonthlyRow, WeeklyPayload, WeeklyRow } from "./types";
 import { MOCK_DAP, MOCK_MONTHLY, MOCK_WEEKLY } from "./mock";
 
 const MONTHLY_URL = process.env.NEXT_PUBLIC_SHEET_MONTHLY ?? "";
 const WEEKLY_URL = process.env.NEXT_PUBLIC_SHEET_WEEKLY ?? "";
 const DAP_URL = process.env.NEXT_PUBLIC_SHEET_DAP ?? "";
+const PUB = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSGlsTx4NinTEqLvG3W7BjDBmlSKY3WqDpUVGxHR4-o5QCaOFrljy92iXGx8sV5tIkPTRy5KeRlGnS4/pub";
+const DAY_URLS: Record<string, string> = {
+  SOLO: process.env.NEXT_PUBLIC_SHEET_DAY_SOC || `${PUB}?gid=1635792245&single=true&output=csv`,
+  DIY: process.env.NEXT_PUBLIC_SHEET_DAY_DIY || `${PUB}?gid=234269850&single=true&output=csv`,
+  SEMARANG: process.env.NEXT_PUBLIC_SHEET_DAY_SMG || `${PUB}?gid=616481500&single=true&output=csv`,
+};
 
 const norm = (s: unknown) => String(s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
@@ -148,4 +154,37 @@ export const fetchWeekly = async (): Promise<WeeklyPayload> => {
 export const fetchDap = async (): Promise<DapPayload> => {
   const vals = await getCsv(DAP_URL);
   return vals ? toDap(vals) : MOCK_DAP;
+};
+
+// ---------- DAILY (DAY_SOC / DAY_DIY / DAY_SMG): kolom tanggal 1..31, tiap baris = toko ----------
+const DAY_NAMES = ["SENIN", "SELASA", "RABU", "KAMIS", "JUMAT", "SABTU", "MINGGU"];
+function toDaily(area: string, vals: string[][]): DailyArea {
+  // baris angka tanggal: sel berurutan 1,2,3 ...
+  let dayRow = -1, c0 = -1;
+  for (let i = 0; i < Math.min(vals.length, 12) && dayRow === -1; i++) {
+    const r = vals[i] ?? [];
+    for (let j = 0; j < r.length - 2; j++) {
+      if (String(r[j]).trim() === "1" && String(r[j + 1]).trim() === "2" && String(r[j + 2]).trim() === "3") { dayRow = i; c0 = j; break; }
+    }
+  }
+  const daily = Array(31).fill(0);
+  const dayNames: string[] = Array(31).fill("");
+  if (dayRow === -1) return { area, daily, dayNames };
+  for (let i = 0; i < dayRow; i++) {
+    const r = vals[i] ?? [];
+    if (DAY_NAMES.includes(norm(r[c0]))) for (let d = 0; d < 31; d++) dayNames[d] = norm(r[c0 + d]);
+  }
+  const cArea = (vals[dayRow - 1] ?? []).findIndex((c) => norm(c) === "AREA");
+  for (const r of vals.slice(dayRow + 1)) {
+    if (cArea !== -1 && !String(r[cArea] ?? "").trim()) continue; // baris kosong/ total
+    for (let d = 0; d < 31; d++) daily[d] += parseNum(r[c0 + d]);
+  }
+  return { area, daily, dayNames };
+}
+export const fetchDaily = async (): Promise<DailyPayload> => {
+  const entries = await Promise.all(Object.entries(DAY_URLS).map(async ([area, url]) => {
+    const vals = await getCsv(url);
+    return [area, vals ? toDaily(area, vals) : { area, daily: Array(31).fill(0), dayNames: Array(31).fill("") }] as const;
+  }));
+  return { updatedAt: new Date().toISOString(), areas: Object.fromEntries(entries) };
 };

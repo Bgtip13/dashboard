@@ -11,7 +11,7 @@ export interface ProdukMultiConfig {
   metric: "penjualan" | "qty";
 }
 
-export const WARNA_PRODUK = ["#5b5f6b", "#b4d321", "#8b8f9a", "#ee5a4e", "#c9a227", "#5d8a0a", "#a9acb6", "#d97a3a"];
+export const WARNA_PRODUK = ["#1d4ed8", "#0ea5e9", "#6366f1", "#ee5a4e", "#0f766e", "#7c3aed", "#64748b", "#d97a3a"];
 
 const potong = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");

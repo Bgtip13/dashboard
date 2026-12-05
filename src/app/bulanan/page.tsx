@@ -7,8 +7,8 @@ import { fetchMonthly } from "@/lib/api";
 import { getBadge } from "@/lib/badge";
 import { hariEfektif, rp } from "@/lib/utils";
 
-import MonthlyTable from "@/features/monthly/MonthlyTable";
 import PageHeader from "@/components/PageHeader";
+import RingGauge from "@/components/RingGauge";
 import CountUp from "@/components/CountUp";
 
 const AREAS = ["GLOBAL", "SOLO", "DIY", "SEMARANG", "TAB"] as const;
@@ -101,21 +101,27 @@ function BulananPageContent() {
       </section>
 
       <section className="space-y-4">
-        <div className="section-heading"><div><div className="lbl">FOUR PERFORMANCE DRIVERS</div><h2>Empat indikator utama</h2><p>Ringkasan posisi setiap indikator dalam satu tampilan.</p></div><span className="section-index">01 / 03</span></div>
-        <div className="metric-progress-grid">{metrics.map((m,i)=><motion.article key={m.key} initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{delay:i*.06}} className={`metric-progress-card metric-${m.tone}`}>
-          <div className="metric-card-top"><span className="metric-number">0{i+1}</span><span className="metric-label">{m.key}</span><span className="metric-mark">↗</span></div>
-          <div className="metric-value">{m.display}</div><p className="metric-note">{m.note}</p>
-          <div className="metric-track"><motion.span initial={{width:0}} animate={{width:`${Math.min(m.value,100)}%`}} transition={{duration:1,delay:i*.08}} /></div>
-          <div className="metric-foot"><span>{m.detail}</span><b>{m.value.toFixed(1)}%</b></div>
+        <div className="section-heading"><div><div className="lbl">FOUR PERFORMANCE DRIVERS</div><h2>Empat indikator utama</h2><p>Ringkasan posisi setiap indikator dalam satu tampilan.</p></div><span className="section-index">01 / 02</span></div>
+        <div className="gauge-grid">{metrics.map((m,i)=><motion.article key={m.key} initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{delay:i*.06}} className={`gauge-card metric-${m.tone}`}>
+          <span className="lbl">0{i+1} · {m.key}</span>
+          <RingGauge pct={m.value} size={150} stroke={13} color="var(--metric-accent, var(--lime-deep))">
+            <div><div className="gauge-val">{m.display}</div><div className="gauge-pct">{m.value.toFixed(1)}%</div></div>
+          </RingGauge>
+          <p className="metric-note">{m.note}</p>
+          <p className="gauge-detail">{m.detail}</p>
         </motion.article>)}</div>
       </section>
 
       <section className="space-y-4">
-        <div className="section-heading"><div><div className="lbl">AREA PERFORMANCE</div><h2>Perbandingan antar area</h2><p>Kontribusi penjualan masing-masing area terhadap targetnya.</p></div><span className="section-index">02 / 03</span></div>
-        <div className="area-performance-grid">{areaStats.map((a)=> <article className="area-performance-card" key={a.area}><div className="area-performance-head"><b>{a.area}</b><strong>{a.pct.toFixed(1)}%</strong></div><div className="area-performance-track"><span style={{width:`${Math.min(a.pct,100)}%`}} /></div><div className="area-performance-foot"><span>{rp(a.actual)}</span><span>Target {rp(a.target)}</span></div></article>)}</div>
+        <div className="section-heading"><div><div className="lbl">AREA PERFORMANCE</div><h2>Perbandingan antar area</h2><p>Kontribusi penjualan masing-masing area terhadap targetnya.</p></div><span className="section-index">02 / 02</span></div>
+        <div className="gauge-grid gauge-grid-area">{areaStats.map((a)=> <article className="gauge-card" key={a.area}>
+          <b className="lbl">{a.area}</b>
+          <RingGauge pct={a.pct} size={120} stroke={11}><div className="gauge-val">{a.pct.toFixed(1)}%</div></RingGauge>
+          <p className="metric-note">{rp(a.actual)}</p><p className="gauge-detail">Target {rp(a.target)}</p>
+        </article>)}</div>
         <div className="monthly-indicator-table-wrap"><table className="monthly-indicator-table"><thead><tr><th>Area</th><th>Penjualan</th><th>Trip</th><th>Kontribusi</th><th>Hari efektif</th></tr></thead><tbody>{areaRows.map((r)=>{const sales=r.target?r.aktual/r.target*100:0;const trips=r.tripKuota?r.trip/r.tripKuota*100:0;const contrib=r.potensi?r.taTotal/r.potensi*100:0;return <tr key={r.area}><td><b>{r.area}</b></td><td><strong>{sales.toFixed(1)}%</strong><small>{rp(r.aktual)} / {rp(r.target)}</small></td><td><strong>{area==="TAB"?"∞":`${r.trip}/${r.tripKuota}`}</strong><small>{area==="TAB"?"Cabang & self-pickup":`${trips.toFixed(1)}% kuota trip`}</small></td><td><strong>{contrib.toFixed(1)}%</strong><small>{r.taTotal} aktif / {r.potensi} potensi</small></td><td><strong>{he.berjalan}/{he.total}</strong><small>{r.noo} NOO · {r.reaktif} reaktif</small></td></tr>})}</tbody></table></div>
       </section>
-      <section className="space-y-4"><div className="section-heading"><div><div className="lbl">DETAIL DATA</div><h2>Rincian pencapaian</h2><p>Data sumber per area untuk pemeriksaan dan pembahasan.</p></div><span className="section-index">03 / 03</span></div><MonthlyTable rows={rows} /></section>
+      
     </div>
   );
 }

@@ -8,13 +8,10 @@ import { fetchMe } from "@/lib/me";
 import { getBadge } from "@/lib/badge";
 import { hariEfektif, rp, rpShort } from "@/lib/utils";
 import {
-  ambangTargetBesar, ringkasTren, teratasBawahTarget, teratasKurangTransaksi,
-  type SorotanToko,
+  ringkasTren,
 } from "@/lib/dapSegment";
 import CountUp from "@/components/CountUp";
 import Icn from "@/components/Icn";
-import SorotanTokoList from "@/features/beranda/SorotanToko";
-import { FilterSelect } from "@/components/FilterBar";
 import MatrixChart from "@/components/MatrixChart";
 import PageHeader from "@/components/PageHeader";
 import { MONTH_SHORT } from "@/features/dap/DapChart";
@@ -50,7 +47,7 @@ export default function BerandaPage() {
   // cache ["me"] diisi Navbar; kartu akses cepat hanya untuk tab yang boleh dibuka akun ini
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchMe, retry: false });
   const { data } = useQuery({ queryKey: ["monthly"], queryFn: fetchMonthly });
-  const { data: dap, isLoading: dapLoading } = useQuery({ queryKey: ["dap"], queryFn: fetchDap });
+  const { data: dap } = useQuery({ queryKey: ["dap"], queryFn: fetchDap });
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     // Jam baru diisi setelah mount (hindari hydration mismatch server/klien)
@@ -73,25 +70,14 @@ export default function BerandaPage() {
   // Sorotan DAP di beranda — memakai data toko yang sama dengan halaman DAP
   const dapRows = useMemo(() => dap?.rows ?? [], [dap]);
   const bulanIni = now ? now.getMonth() : new Date().getMonth();
-  // Sorotan DAP bisa dilihat per bulan pilihan sendiri (null = ikut bulan berjalan)
-  const [bulanPilih, setBulanPilih] = useState<number | null>(null);
   const [quoteIndex, setQuoteIndex] = useState(0);
   useEffect(() => { const t = window.setInterval(() => setQuoteIndex((v) => (v + 1) % QUOTES.length), 12000); return () => window.clearInterval(t); }, []);
-  const bulan = bulanPilih ?? bulanIni;
+  const bulan = bulanIni;
   const dapTren = useMemo(() => ringkasTren(dapRows, bulanIni), [dapRows, bulanIni]);
-  const sorotan = useMemo<{ bawah: SorotanToko[]; kurang: SorotanToko[]; ambang: number }>(() => {
-    const ambang = ambangTargetBesar(dapRows);
-    return {
-      bawah: teratasBawahTarget(dapRows, bulan, 10),
-      kurang: teratasKurangTransaksi(dapRows, bulan, 10, ambang),
-      ambang,
-    };
-  }, [dapRows, bulan]);
   const dapMonthly = useMemo(
     () => Array.from({ length: 12 }, (_, m) => dapRows.reduce((sum, r) => sum + (r.bulanan[m] ?? 0), 0)),
     [dapRows]
   );
-  const totalKurang = sorotan.bawah.reduce((s, t) => s + t.gap, 0);
 
   const h = now?.getHours() ?? 0;
   const jam = now ? String(now.getHours()).padStart(2, "0") : "--";
@@ -171,53 +157,6 @@ export default function BerandaPage() {
         </article>
         <aside className="dashboard-quote-card"><span className="dashboard-quote-mark">“</span><div className="lbl">DAILY REMINDER</div><blockquote key={quoteIndex}>{QUOTES[quoteIndex]}</blockquote><div className="dashboard-quote-foot"><span>PCP FIELDNOTE</span><span>{String(quoteIndex+1).padStart(2,"0")} / 04</span></div></aside>
       </section>
-
-      {/* Sorotan DAP: siapa yang perlu dikejar bulan ini */}
-      <div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[1.15rem] font-medium">Sorotan DAP</h2>
-            <FilterSelect
-              value={bulan}
-              onChange={(v) => setBulanPilih(Number(v))}
-              title="Pilih bulan sorotan"
-            >
-              {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
-            </FilterSelect>
-            {bulanPilih !== null && bulanPilih !== bulanIni && (
-              <button
-                type="button"
-                onClick={() => setBulanPilih(null)}
-                className="chip-soft"
-              >
-                Bulan ini
-              </button>
-            )}
-          </div>
-          <p className="text-sm text-slate-400">
-            Top 10 di bawah target kurang <span className="font-semibold text-amber-300">{rpShort(totalKurang)}</span>
-            {sorotan.ambang > 0 && <> · target besar ≥ {rpShort(sorotan.ambang)}</>}
-          </p>
-        </div>
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <SorotanTokoList
-            title="10 Toko Penjualan di Bawah Target"
-            hint={`Sudah transaksi ${MONTHS[bulan]} tapi belum mencapai target toko — urut kekurangan terbesar`}
-            items={sorotan.bawah}
-            mode="bawah"
-            href={`/dap?trx=BAWAH&urut=pcp&arah=asc&bulan=${bulan}`}
-            empty={dapLoading ? "Memuat data DAP…" : `Belum ada toko yang di bawah target ${MONTHS[bulan]}.`}
-          />
-          <SorotanTokoList
-            title="10 Toko Target Besar, Transaksi Kurang"
-            hint={`Target besar tapi realisasi ${MONTHS[bulan]} belum separuh target — urut target terbesar`}
-            items={sorotan.kurang}
-            mode="kurang"
-            href={`/dap?urut=targetToko&arah=desc&bulan=${bulan}`}
-            empty={dapLoading ? "Memuat data DAP…" : `Tidak ada toko target besar yang tertinggal di ${MONTHS[bulan]}.`}
-          />
-        </div>
-      </div>
 
       {/* Akses cepat */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

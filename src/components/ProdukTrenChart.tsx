@@ -51,13 +51,13 @@ function optionDual(cfg: ProdukTrenConfig & { dual: NonNullable<ProdukTrenConfig
       },
       {
         type: "value", position: "right", splitLine: { show: false },
-        axisLabel: { color: isDark ? "#b4d321" : "#6f727d", fontSize: 17, formatter: (v: number) => v.toLocaleString("id-ID") },
+        axisLabel: { color: isDark ? "#b4d321" : "#475569", fontSize: 17, formatter: (v: number) => v.toLocaleString("id-ID") },
       },
     ],
     series: [
       {
         name: "Qty", type: "bar", yAxisIndex: 1, data: cfg.dual.qty, barMaxWidth: 38,
-        itemStyle: { color: isDark ? "rgba(220,245,95,0.35)" : "rgba(21,22,26,0.16)", borderRadius: [6, 6, 0, 0] },
+        itemStyle: { color: isDark ? "rgba(220,245,95,0.35)" : "rgba(29,78,216,0.2)", borderRadius: [6, 6, 0, 0] },
         label: {
           show: cfg.labels.length <= 15, position: "insideBottom", color: strong, fontSize: 16, fontWeight: 600,
           formatter: (p) => (p.value == null || (cfg.harian && p.value === 0) ? "" : Number(p.value).toLocaleString("id-ID")),
@@ -65,8 +65,8 @@ function optionDual(cfg: ProdukTrenConfig & { dual: NonNullable<ProdukTrenConfig
       },
       {
         name: "Penjualan", type: "line", yAxisIndex: 0, data: cfg.dual.penjualan, connectNulls: false, symbol: "circle", symbolSize: cfg.labels.length > 31 ? 6 : 10,
-        lineStyle: { width: 2.5, color: (isDark ? "#dcf55f" : "#15161a") },
-        itemStyle: { color: "#dcf55f", borderColor: (isDark ? "#dcf55f" : "#15161a"), borderWidth: 2 },
+        lineStyle: { width: 2.5, color: (isDark ? "#dcf55f" : "#1d4ed8") },
+        itemStyle: { color: isDark ? "#dcf55f" : "#1d4ed8", borderColor: (isDark ? "#dcf55f" : "#1d4ed8"), borderWidth: 2 },
         label: { show: cfg.labels.length <= 15, position: "top", color: strong, fontSize: 17, fontWeight: 600, formatter: (p) => (p.value == null || (cfg.harian && p.value === 0) ? "" : uang(Number(p.value))) },
       },
     ],
@@ -102,11 +102,11 @@ function option(cfg: ProdukTrenConfig, isDark: boolean, full: boolean): EChartsO
     },
     series: [{
       type: "line", data: cfg.values, connectNulls: false, symbol: "circle", symbolSize: cfg.labels.length > 31 ? 6 : 10,
-      lineStyle: { width: 2.5, color: (isDark ? "#dcf55f" : "#15161a") },
-      itemStyle: { color: "#dcf55f", borderColor: (isDark ? "#dcf55f" : "#15161a"), borderWidth: 2 },
+      lineStyle: { width: 2.5, color: (isDark ? "#dcf55f" : "#1d4ed8") },
+      itemStyle: { color: isDark ? "#dcf55f" : "#1d4ed8", borderColor: (isDark ? "#dcf55f" : "#1d4ed8"), borderWidth: 2 },
       areaStyle: {
         color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-          { offset: 0, color: isDark ? "rgba(220,245,95,0.25)" : "rgba(21,22,26,0.12)" }, { offset: 1, color: "rgba(21,22,26,0.0)" },
+          { offset: 0, color: isDark ? "rgba(220,245,95,0.25)" : "rgba(29,78,216,0.16)" }, { offset: 1, color: "rgba(21,22,26,0.0)" },
         ]),
       },
       label: { show: cfg.labels.length <= 15, position: "top", color: strong, fontSize: 17, fontWeight: 600, formatter: (p) => (p.value == null || (cfg.harian && p.value === 0) ? "" : fmt(Number(p.value))) },

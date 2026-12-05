@@ -12,6 +12,8 @@ import BrandLogo from "@/components/BrandLogo";
 import DateRangePicker from "@/components/DateRangePicker";
 import SearchSelect, { type SearchItem } from "@/components/SearchSelect";
 import ProdukChart, { type ProdukChartConfig } from "@/components/ProdukChart";
+import ProdukKalender from "@/components/ProdukKalender";
+import { FilterBar, FilterGroup } from "@/components/FilterBar";
 import ProdukMultiTrenChart, { WARNA_PRODUK, type ProdukMultiConfig } from "@/components/ProdukMultiTrenChart";
 import ProdukTrenChart, { type ProdukTrenConfig } from "@/components/ProdukTrenChart";
 
@@ -74,7 +76,8 @@ function Perubahan({ now, prev, ada }: { now: number; prev: number; ada: boolean
   );
 }
 
-type Urut = "pj-desc" | "pj-asc" | "qty-desc" | "qty-asc";
+type Urut = "pj-desc" | "pj-asc" | "qty-desc" | "qty-asc" | "laris-nota-desc" | "laris-toko-desc" | "laris-hari-desc";
+const URUT_LIST: Urut[] = ["pj-desc", "pj-asc", "qty-desc", "qty-asc", "laris-nota-desc", "laris-toko-desc", "laris-hari-desc"];
 
 function ProdukPageContent() {
   const sp = useSearchParams();
@@ -92,7 +95,7 @@ function ProdukPageContent() {
   const [sampai, setSampai] = useState("");
   const periodeAktif = Boolean(dari || sampai);
   // Menu grafik: boleh membuka lebih dari satu; yang tampil hanya yang dipilih
-  const [grafikBuka, setGrafikBuka] = useState<ReadonlySet<string>>(() => new Set(["barang"]));
+  const [grafikBuka, setGrafikBuka] = useState<ReadonlySet<string>>(() => new Set(["barang", "kalender"]));
   const toggleGrafik = (k: string) => setGrafikBuka((cur) => {
     const n = new Set(cur);
     if (n.has(k)) n.delete(k); else n.add(k);
@@ -130,7 +133,7 @@ function ProdukPageContent() {
   const [cari, setCari] = useState(() => sp.get("cari") ?? "");
   const [urut, setUrut] = useState<Urut>(() => {
     const raw = (sp.get("urut") ?? "").toLowerCase();
-    return (["pj-desc", "pj-asc", "qty-desc", "qty-asc"] as const).includes(raw as Urut) ? (raw as Urut) : "pj-desc";
+    return (URUT_LIST as string[]).includes(raw) ? (raw as Urut) : "pj-desc";
   });
   const [page, setPage] = useState(0);
   const [trenCari, setTrenCari] = useState(""); // nama barang / brand untuk grafik tren
@@ -223,38 +226,60 @@ function ProdukPageContent() {
     setPage(0);
   }
 
+  const larisAcuan = urut.startsWith("laris-") ? (urut.split("-")[1] as "nota" | "toko" | "hari") : null;
+  /** Statistik kemunculan per barang (tanpa nomor nota: nota = jumlah baris transaksi, toko & hari = nilai unik) */
+  const statBarang = useMemo(() => {
+    const m = new Map<string, { nota: number; toko: Set<string>; hari: Set<string> }>();
+    for (const r of filtered) {
+      let c = m.get(r.barang);
+      if (!c) { c = { nota: 0, toko: new Set(), hari: new Set() }; m.set(r.barang, c); }
+      c.nota += 1; c.toko.add(r.pelanggan); if (r.tanggal) c.hari.add(r.tanggal);
+    }
+    return m;
+  }, [filtered]);
+  const skorLaris = (barang: string) => {
+    const c = statBarang.get(barang);
+    if (!c || !larisAcuan) return 0;
+    return larisAcuan === "nota" ? c.nota : larisAcuan === "toko" ? c.toko.size : c.hari.size;
+  };
+
   const sorted = useMemo(() => {
     const a = [...filtered];
     if (urut === "pj-desc") a.sort((x, y) => y.penjualan - x.penjualan);
     if (urut === "pj-asc") a.sort((x, y) => x.penjualan - y.penjualan);
     if (urut === "qty-desc") a.sort((x, y) => y.qty - x.qty);
     if (urut === "qty-asc") a.sort((x, y) => x.qty - y.qty);
+    if (larisAcuan) a.sort((x, y) => skorLaris(y.barang) - skorLaris(x.barang) || y.penjualan - x.penjualan);
     return a;
-  }, [filtered, urut]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered, urut, statBarang]);
 
   const totalQty = filtered.reduce((s, r) => s + r.qty, 0);
   const totalRp = filtered.reduce((s, r) => s + r.penjualan, 0);
   const barangUnik = useMemo(() => new Set(filtered.map((r) => r.barang)).size, [filtered]);
 
-  // Data grafik: agregat per barang + brand-nya, ikut metric & arah urutan — tampilkan 10
+  // Data grafik: agregat per barang + brand-nya, ikut metric & arah urutan — tampilkan 10 (gauge)
   const chartCfg: ProdukChartConfig = useMemo(() => {
-    const metric: "penjualan" | "qty" = urut.startsWith("qty") ? "qty" : "penjualan";
+    const metric: "penjualan" | "qty" | "laris" = larisAcuan ? "laris" : urut.startsWith("qty") ? "qty" : "penjualan";
     const m = new Map<string, { qty: number; penjualan: number; brand: string }>();
     for (const r of filtered) {
       const cur = m.get(r.barang);
       if (cur) { cur.qty += r.qty; cur.penjualan += r.penjualan; }
       else m.set(r.barang, { qty: r.qty, penjualan: r.penjualan, brand: r.brand });
     }
-    // panjang batang mengikuti urutan (qty / penjualan); keduanya tetap ikut dibawa untuk label & tooltip
-    const entries = [...m.entries()].map(([name, v]) => ({
-      name, brand: v.brand, qty: v.qty, penjualan: v.penjualan,
-      value: metric === "qty" ? v.qty : v.penjualan,
-    }));
-    entries.sort((a, b) => (urut.endsWith("desc") ? b.value - a.value : a.value - b.value));
+    const entries = [...m.entries()].map(([name, v]) => {
+      const st = statBarang.get(name);
+      const nota = st?.nota ?? 0, toko = st?.toko.size ?? 0, hari = st?.hari.size ?? 0;
+      return {
+        name, brand: v.brand, qty: v.qty, penjualan: v.penjualan, nota, toko, hari,
+        value: metric === "laris" ? (larisAcuan === "nota" ? nota : larisAcuan === "toko" ? toko : hari) : metric === "qty" ? v.qty : v.penjualan,
+      };
+    });
+    entries.sort((a, b) => (urut.endsWith("desc") ? b.value - a.value || b.penjualan - a.penjualan : a.value - b.value));
     const top = entries.slice(0, CHART_TOP);
-    // dibalik supaya peringkat 1 tampil paling atas (ECharts menggambar category dari bawah)
-    return { items: [...top].reverse(), metric };
-  }, [filtered, urut]);
+    // dibalik supaya peringkat 1 ada di ujung array (ProdukChart membaliknya lagi untuk tampilan)
+    return { items: [...top].reverse(), metric, acuan: larisAcuan ?? undefined };
+  }, [filtered, urut, larisAcuan, statBarang]);
 
   // Tren per bulan (Jan–Des): memakai SEMUA tab bulan, mengikuti filter area/kategori/brand
   // dan metric dari urutan (qty / penjualan). Pilihan bulan & kotak cari tabel tidak berpengaruh.
@@ -432,8 +457,8 @@ function ProdukPageContent() {
         {!isLoading && (
           <span className="chip-lime">
             <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#15161a] opacity-30" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#15161a]" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-30" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-current" />
             </span>
             Live · Google Sheets
           </span>
@@ -446,28 +471,49 @@ function ProdukPageContent() {
         </p>
       )}
 
-      {/* Filter */}
-      <div className="produk-filter-workspace grid grid-cols-1 gap-3 rounded-[1.6rem] border border-white/10 bg-white/[0.03] p-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-        <SearchSelect value={bulanEff} onChange={setBulanPilih} items={itemsBulan} ariaLabel="Pilih bulan" placeholder="Cari bulan…" />
-        <SearchSelect value={areaEff} onChange={setArea} items={itemsArea} ariaLabel="Pilih area" placeholder="Cari area…" />
-        <SearchSelect value={kategoriEff} onChange={setKategori} items={itemsKategori} ariaLabel="Pilih kategori" placeholder="Cari kategori…" />
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <SearchSelect value={brandEff} onChange={setBrand} items={itemsBrand} ariaLabel="Pilih brand" placeholder="Cari brand…" />
-          </div>
-          {brandEff !== "ALL" && <BrandLogo brand={brandEff} size={30} />}
-        </div>
-        <SearchSelect value={tokoEff} onChange={setToko} items={itemsToko} ariaLabel="Pilih toko" placeholder="Cari nama toko…" />
-        <DateRangePicker dari={dari} sampai={sampai} max={tglMax} adaData={tanggalAda}
-          onChange={(a, b) => { setDari(a); setSampai(b); }} />
-        <select value={urut} onChange={(e) => setUrut(e.target.value as Urut)} className={`${selectCls} w-full`}>
-          <option value="pj-desc">Penjualan tertinggi</option>
-          <option value="pj-asc">Penjualan terendah</option>
-          <option value="qty-desc">Qty terbanyak</option>
-          <option value="qty-asc">Qty tersedikit</option>
-        </select>
-        <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari barang / pelanggan / kecamatan…"
-          className="h-11 w-full rounded-xl border border-white/10 bg-white/5 px-4 text-base text-slate-200 outline-none transition-colors placeholder:text-slate-500 focus:border-indigo-400/60 sm:col-span-2 lg:col-span-3 2xl:col-span-2" />
+      {/* Filter — susunan seragam dengan halaman DAP */}
+      <div className="produk-filter-workspace space-y-2">
+        <FilterBar>
+          <FilterGroup label="Periode">
+            <div className="w-44"><SearchSelect value={bulanEff} onChange={setBulanPilih} items={itemsBulan} ariaLabel="Pilih bulan" placeholder="Cari bulan…" /></div>
+            <DateRangePicker dari={dari} sampai={sampai} max={tglMax} adaData={tanggalAda}
+              onChange={(a, b) => { setDari(a); setSampai(b); }} />
+          </FilterGroup>
+          <FilterGroup label="Urutkan">
+            <select value={urut} onChange={(e) => setUrut(e.target.value as Urut)} className={`${selectCls} !h-11 !px-3 !text-sm`}>
+              <optgroup label="Nilai">
+                <option value="pj-desc">Penjualan tertinggi</option>
+                <option value="pj-asc">Penjualan terendah</option>
+                <option value="qty-desc">Qty terbanyak</option>
+                <option value="qty-asc">Qty tersedikit</option>
+              </optgroup>
+              <optgroup label="Barang terlaris (paling sering muncul)">
+                <option value="laris-nota-desc">Terlaris · paling sering di nota</option>
+                <option value="laris-toko-desc">Terlaris · di paling banyak toko</option>
+                <option value="laris-hari-desc">Terlaris · di paling banyak hari</option>
+              </optgroup>
+            </select>
+          </FilterGroup>
+        </FilterBar>
+        <FilterBar>
+          <FilterGroup label="Wilayah">
+            <div className="w-40"><SearchSelect value={areaEff} onChange={setArea} items={itemsArea} ariaLabel="Pilih area" placeholder="Cari area…" /></div>
+          </FilterGroup>
+          <FilterGroup label="Produk">
+            <div className="w-44"><SearchSelect value={kategoriEff} onChange={setKategori} items={itemsKategori} ariaLabel="Pilih kategori" placeholder="Cari kategori…" /></div>
+            <div className="flex w-52 items-center gap-2">
+              <div className="min-w-0 flex-1"><SearchSelect value={brandEff} onChange={setBrand} items={itemsBrand} ariaLabel="Pilih brand" placeholder="Cari brand…" /></div>
+              {brandEff !== "ALL" && <BrandLogo brand={brandEff} size={30} />}
+            </div>
+          </FilterGroup>
+          <FilterGroup label="Toko">
+            <div className="w-56"><SearchSelect value={tokoEff} onChange={setToko} items={itemsToko} ariaLabel="Pilih toko" placeholder="Cari nama toko…" /></div>
+          </FilterGroup>
+          <FilterGroup grow>
+            <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="🔍 Cari barang / pelanggan / kecamatan…"
+              className="h-11 min-w-56 flex-1 rounded-xl border border-white/10 bg-white/5 px-3.5 text-sm text-slate-200 outline-none transition-colors placeholder:text-slate-500 focus:border-indigo-400/60" />
+          </FilterGroup>
+        </FilterBar>
       </div>
 
       {periodeAktif && (
@@ -498,6 +544,7 @@ function ProdukPageContent() {
         <span className="px-2 text-sm font-semibold uppercase tracking-wider text-slate-400">Grafik</span>
         {([
           { k: "barang", icon: "📊", label: "Per barang", ok: true, hint: "" },
+          { k: "kalender", icon: "📅", label: "Kalender harian", ok: true, hint: "" },
           { k: "bulan", icon: "📈", label: "Tren bulanan", ok: true, hint: "" },
           { k: "harian", icon: "🗓️", label: "Tren per hari", ok: Boolean(trenHarian), hint: "Pilih rentang tanggal dulu" },
           { k: "produk", icon: "🏷️", label: "Tren per produk", ok: Boolean(trenHarian), hint: "Pilih rentang tanggal dulu" },
@@ -524,10 +571,21 @@ function ProdukPageContent() {
       <div className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-5">
         <p className="mb-2 flex items-center gap-2 lbl">
           <Icn e="📊" className="h-4 w-4" />
-          {chartCfg.metric === "qty" ? "Qty" : "Penjualan"} per barang —{" "}
-          <span className="text-indigo-300">{urut.endsWith("desc") ? `${CHART_TOP} tertinggi` : `${CHART_TOP} terendah`}</span>
+          {chartCfg.metric === "qty" ? "Qty" : chartCfg.metric === "laris" ? "Barang terlaris" : "Penjualan"} per barang —{" "}
+          <span className="text-indigo-300">{chartCfg.metric === "laris" ? `${CHART_TOP} teratas · paling sering di ${larisAcuan === "nota" ? "nota" : larisAcuan === "toko" ? "toko berbeda" : "hari berbeda"}` : urut.endsWith("desc") ? `${CHART_TOP} tertinggi` : `${CHART_TOP} terendah`}</span>
         </p>
         <ProdukChart config={chartCfg} />
+      </div>
+      )}
+
+      {/* Calendar heatmap: tren per hari, mengikuti semua filter */}
+      {grafikBuka.has("kalender") && (
+      <div className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-5">
+        <p className="mb-3 flex items-center gap-2 lbl">
+          <Icn e="📅" className="h-4 w-4" />
+          Tren per hari · calendar heatmap
+        </p>
+        <ProdukKalender rows={filtered} />
       </div>
       )}
 

@@ -13,3 +13,7 @@ export interface DapRow {
   omsetYtd: number; targetToko: number; status: string; bulanPasif: string;
 }
 export interface DapPayload { updatedAt: string; rows: DapRow[]; }
+
+/** Omset harian per area (sheet DAY_SOC / DAY_DIY / DAY_SMG). daily[hari-1] = total omset area pada tanggal itu */
+export interface DailyArea { area: string; daily: number[]; dayNames: string[]; }
+export interface DailyPayload { updatedAt: string; areas: Record<string, DailyArea>; }

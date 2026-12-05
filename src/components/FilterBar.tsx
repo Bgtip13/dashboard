@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 /** Pembungkus baris filter — satu gaya di semua halaman */
@@ -86,5 +87,57 @@ export function FilterSearch({ value, onChange, placeholder, className = "" }: {
   return (
     <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
       className={`h-11 min-w-56 flex-1 rounded-xl border border-white/10 bg-white/5 px-3.5 text-sm text-slate-200 outline-none transition-colors placeholder:text-slate-500 focus:border-indigo-400/60 ${className}`} />
+  );
+}
+
+export interface MultiOption { value: string; label?: string; count?: number }
+
+/** Filter multi-pilih (centang) dengan gaya seragam. Kosong = semua. Opsi bersifat dinamis (diatur pemanggil). */
+export function FilterMulti({ label, values, onChange, options, className = "", empty = "Semua" }: {
+  label: string; values: string[]; onChange: (v: string[]) => void; options: MultiOption[]; className?: string; empty?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [cari, setCari] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [open]);
+  const shown = options.filter((o) => (o.label ?? o.value).toLowerCase().includes(cari.toLowerCase()));
+  const toggle = (v: string) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
+  const summary = values.length === 0 ? empty : values.length <= 2 ? values.join(", ") : `${values.length} dipilih`;
+  return (
+    <div ref={box} className={`relative ${className}`}>
+      <button type="button" onClick={() => setOpen((o) => !o)} title={label} aria-expanded={open}
+        className="flex h-11 max-w-[15rem] items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-sm text-slate-200 outline-none transition-colors hover:border-white/20 focus:border-indigo-400/60">
+        <span className="shrink-0 text-slate-500">{label}:</span>
+        <span className={`truncate ${values.length ? "font-semibold" : ""}`}>{summary}</span>
+        <span className="shrink-0 text-xs text-slate-500">▾</span>
+      </button>
+      {open && (
+        <div className="absolute left-0 top-12 z-40 w-64 rounded-2xl border border-white/10 bg-[var(--pop-bg)] p-2 shadow-xl">
+          {options.length > 7 && (
+            <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari…"
+              className="mb-2 h-9 w-full rounded-lg border border-white/10 bg-white/5 px-2.5 text-sm outline-none" />
+          )}
+          <div className="max-h-64 overflow-y-auto">
+            {shown.length === 0 && <p className="px-2 py-3 text-center text-sm text-slate-500">Tidak ada opsi</p>}
+            {shown.map((o) => (
+              <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-white/10">
+                <input type="checkbox" checked={values.includes(o.value)} onChange={() => toggle(o.value)} className="h-4 w-4 accent-[var(--lime-deep)]" />
+                <span className="min-w-0 flex-1 truncate">{o.label ?? o.value}</span>
+                {o.count !== undefined && <span className="text-xs tabular-nums text-slate-500">{o.count}</span>}
+              </label>
+            ))}
+          </div>
+          <div className="mt-2 flex justify-between border-t border-white/10 pt-2 text-sm">
+            <button type="button" onClick={() => onChange([])} className="rounded-lg px-2 py-1 text-slate-400 hover:text-slate-200">Reset</button>
+            <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-2 py-1 font-semibold">Selesai</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
