@@ -136,7 +136,7 @@ function ProdukPageContent() {
     return (URUT_LIST as string[]).includes(raw) ? (raw as Urut) : "pj-desc";
   });
   const [page, setPage] = useState(0);
-  const [trenCari, setTrenCari] = useState(""); // nama barang / brand untuk grafik tren
+  const [trenPilih, setTrenPilih] = useState(""); // nama barang / brand pilihan untuk grafik tren
 
   const rows = data?.rows ?? [];
 
@@ -281,6 +281,30 @@ function ProdukPageContent() {
     return { items: [...top].reverse(), metric, acuan: larisAcuan ?? undefined };
   }, [filtered, urut, larisAcuan, statBarang]);
 
+  // Opsi produk/brand untuk grafik tren: dihitung dari data yang lolos filter Area/Kategori/Brand/Toko,
+  // jadi daftarnya ikut berubah saat filter lain diganti. Pilihan yang tidak lagi tersedia otomatis kembali ke "total".
+  const trenOpsi = useMemo(() => {
+    const total = new Map<string, number>();
+    const br = new Map<string, number>();
+    for (const b of semua?.bulan ?? []) for (const r of b.rows) {
+      if (areaEff !== "ALL" && r.area !== areaEff) continue;
+      if (kategoriEff !== "ALL" && r.kategori !== kategoriEff) continue;
+      if (brandEff !== "ALL" && r.brand !== brandEff) continue;
+      if (tokoEff !== "ALL" && r.pelanggan !== tokoEff) continue;
+      total.set(r.barang, (total.get(r.barang) ?? 0) + r.penjualan);
+      if (r.brand) br.set(r.brand, (br.get(r.brand) ?? 0) + r.penjualan);
+    }
+    const urutDesc = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
+    const brands = urutDesc(br), barang = urutDesc(total);
+    const items: SearchItem[] = [
+      { value: "ALL", label: "Total sesuai filter" },
+      ...brands.map((n) => ({ value: n, label: `Brand · ${n}` })),
+      ...barang.map((n) => ({ value: n, label: n })),
+    ];
+    return { items, ada: new Set([...brands, ...barang]) };
+  }, [semua, areaEff, kategoriEff, brandEff, tokoEff]);
+  const trenCari = trenOpsi.ada.has(trenPilih) ? trenPilih : "";
+
   // Tren per bulan (Jan–Des): memakai SEMUA tab bulan, mengikuti filter area/kategori/brand
   // dan metric dari urutan (qty / penjualan). Pilihan bulan & kotak cari tabel tidak berpengaruh.
   const trenData = useMemo(() => {
@@ -290,7 +314,6 @@ function ProdukPageContent() {
     const valuesRp: (number | null)[] = Array(12).fill(null);
     const valuesQty: (number | null)[] = Array(12).fill(null);
     const cocok = new Set<string>();
-    const total = new Map<string, number>();
     for (const b of semua?.bulan ?? []) {
       const idx = NAMA_BULAN.findIndex((n) => b.label.startsWith(n));
       if (idx === -1) continue;
@@ -300,7 +323,6 @@ function ProdukPageContent() {
         if (kategoriEff !== "ALL" && r.kategori !== kategoriEff) continue;
         if (brandEff !== "ALL" && r.brand !== brandEff) continue;
         if (tokoEff !== "ALL" && r.pelanggan !== tokoEff) continue;
-        total.set(r.barang, (total.get(r.barang) ?? 0) + r.penjualan);
         if (terms.length > 0) {
           const hay = `${r.barang} ${r.brand}`.toLowerCase();
           if (!terms.every((t) => hay.includes(t))) continue;
@@ -319,7 +341,6 @@ function ProdukPageContent() {
       labels: NAMA_BULAN.map((n) => n.slice(0, 3)), values, metric,
       ...(dual ? { dual: { penjualan: valuesRp, qty: valuesQty } } : {}),
     };
-    const saran = [...total.entries()].sort((a, b) => b[1] - a[1]).slice(0, 300).map(([n]) => n);
     // perubahan bulan terbaru vs bulan sebelumnya yang ada datanya
     const hitungDelta = (vals: (number | null)[]) => {
       const ada = vals.map((v, i) => (v == null ? -1 : i)).filter((i) => i !== -1);
@@ -329,7 +350,7 @@ function ProdukPageContent() {
     };
     const delta = hitungDelta(values);
     const deltaDual = dual ? { penjualan: hitungDelta(valuesRp), qty: hitungDelta(valuesQty) } : null;
-    return { config, saran, jumlahBarang: cocok.size, delta, deltaDual };
+    return { config, jumlahBarang: cocok.size, delta, deltaDual };
   }, [semua, areaEff, kategoriEff, brandEff, tokoEff, urut, trenCari]);
 
   // Tren PER HARI pada rentang tanggal terpilih (tambahan; tren bulanan di atas tidak berubah).
@@ -598,14 +619,10 @@ function ProdukPageContent() {
             Tren {trenData.config.dual ? "penjualan & qty" : trenData.config.metric === "qty" ? "qty" : "penjualan"} per bulan —{" "}
             <span className="text-indigo-300">{trenCari.trim() ? `${trenData.jumlahBarang} barang cocok` : "total sesuai filter"}</span>
           </p>
-          <>
-            <input list="tren-saran" value={trenCari} onChange={(e) => setTrenCari(e.target.value)}
-              placeholder="Ketik nama barang / brand, kosongkan untuk total…"
-              className="h-11 min-w-72 rounded-xl border border-white/10 bg-white/5 px-4 text-base text-slate-200 outline-none transition-colors placeholder:text-slate-500 focus:border-indigo-400/60" />
-            <datalist id="tren-saran">
-              {trenData.saran.map((n) => <option key={n} value={n} />)}
-            </datalist>
-          </>
+          <div className="w-full sm:w-80">
+            <SearchSelect value={trenCari || "ALL"} onChange={(v) => setTrenPilih(v === "ALL" ? "" : v)}
+              items={trenOpsi.items} ariaLabel="Pilih produk atau brand untuk tren" placeholder="Cari produk / brand…" />
+          </div>
         </div>
         {trenData.deltaDual ? (
           trenData.deltaDual.penjualan && trenData.deltaDual.qty && (
