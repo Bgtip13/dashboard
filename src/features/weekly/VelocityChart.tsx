@@ -1,0 +1,88 @@
+"use client";
+import type { EChartsOption } from "echarts";
+import { useECharts } from "@/hooks/useECharts";
+import { useTheme } from "@/app/providers";
+import { rp, rpShort } from "@/lib/utils";
+import type { DailyPayload } from "@/lib/types";
+
+/** Hari kunjungan per area: [hari pertama, hari kedua] */
+export const AREA_DAYS: Record<string, [string, string]> = {
+  SOLO: ["SENIN", "KAMIS"],
+  DIY: ["SELASA", "JUMAT"],
+  SEMARANG: ["RABU", "SABTU"],
+};
+const LABEL = (d: string) => d.charAt(0) + d.slice(1).toLowerCase();
+/** warna1 (hari pertama, lebih gelap) & warna2 (hari kedua, lebih terang) per area */
+const TONE: Record<string, [string, string]> = {
+  SOLO: ["#1d4ed8", "#60a5fa"],
+  DIY: ["#0f766e", "#2dd4bf"],
+  SEMARANG: ["#6d28d9", "#a78bfa"],
+};
+
+/** Omset area pada hari-hari tertentu di minggu ke-w (0-based; minggu = tanggal 7w+1 .. 7w+7) */
+export function weekDaySums(daily: DailyPayload | undefined, area: string, w: number) {
+  const a = daily?.areas[area];
+  const [d1, d2] = AREA_DAYS[area] ?? ["", ""];
+  let s1 = 0, s2 = 0;
+  if (a) {
+    for (let d = w * 7; d < Math.min(w * 7 + 7, 31); d++) {
+      if (a.dayNames[d] === d1) s1 += a.daily[d] ?? 0;
+      else if (a.dayNames[d] === d2) s2 += a.daily[d] ?? 0;
+    }
+  }
+  return { s1, s2, total: s1 + s2, d1, d2 };
+}
+
+export default function VelocityChart({
+  daily, areas, weekIdx, weekLabels, targetOf,
+}: {
+  daily: DailyPayload | undefined; areas: string[]; weekIdx: number[]; weekLabels: string[];
+  /** target mingguan area */ targetOf: (area: string) => number;
+}) {
+  const { isDark } = useTheme();
+  const txt = isDark ? "#e2e8f0" : "#1e293b";
+  const sub = isDark ? "#94a3b8" : "#475569";
+  const line = isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.10)";
+  const cats = weekIdx.map((w) => weekLabels[w]);
+
+  const series: NonNullable<EChartsOption["series"]> = [];
+  for (const a of areas) {
+    const [d1, d2] = AREA_DAYS[a];
+    const [c1, c2] = TONE[a];
+    series.push(
+      { name: `${a} · ${LABEL(d1)}`, type: "bar", stack: a, barMaxWidth: 34, itemStyle: { color: c1 }, emphasis: { focus: "series" },
+        data: weekIdx.map((w) => weekDaySums(daily, a, w).s1) },
+      { name: `${a} · ${LABEL(d2)}`, type: "bar", stack: a, barMaxWidth: 34, itemStyle: { color: c2, borderRadius: [5, 5, 0, 0] }, emphasis: { focus: "series" },
+        label: {
+          show: true, position: "top", color: txt, fontSize: 12, fontWeight: 600,
+          formatter: (p: { dataIndex: number }) => { const t = weekDaySums(daily, a, weekIdx[p.dataIndex]).total; return t ? rpShort(t) : ""; },
+        },
+        data: weekIdx.map((w) => weekDaySums(daily, a, w).s2) },
+    );
+  }
+  const option: EChartsOption = {
+    textStyle: { fontFamily: "Outfit, sans-serif" },
+    grid: { left: 8, right: 12, top: 56, bottom: 8, containLabel: true },
+    legend: { top: 0, type: "scroll", textStyle: { color: txt, fontSize: 13 }, itemWidth: 14, itemHeight: 10, icon: "roundRect" },
+    tooltip: {
+      trigger: "axis", axisPointer: { type: "shadow" }, confine: true,
+      backgroundColor: isDark ? "#1f2024" : "#ffffff", borderColor: line, textStyle: { color: txt, fontSize: 13 },
+      formatter: (ps: unknown) => {
+        const arr = ps as { dataIndex: number; axisValueLabel: string }[];
+        const i = arr[0].dataIndex, w = weekIdx[i];
+        let h = `<b>${arr[0].axisValueLabel}</b>`;
+        for (const a of areas) {
+          const r = weekDaySums(daily, a, w), t = targetOf(a);
+          h += `<div style="margin-top:6px"><b>${a}</b> — ${rp(r.total)}${t ? ` (${((r.total / t) * 100).toFixed(1)}% dari ${rp(t)})` : ""}`
+            + `<br/>${LABEL(r.d1)}: ${rp(r.s1)} · ${LABEL(r.d2)}: ${rp(r.s2)}</div>`;
+        }
+        return h;
+      },
+    },
+    xAxis: { type: "category", data: cats, axisLabel: { color: txt, fontSize: 15, fontWeight: 600 }, axisLine: { lineStyle: { color: line } }, axisTick: { show: false } },
+    yAxis: { type: "value", axisLabel: { color: sub, fontSize: 13, formatter: (v: number) => rpShort(v) }, splitLine: { lineStyle: { color: line } } },
+    series,
+  };
+  const ref = useECharts(option, [daily, areas.join(), weekIdx.join(), isDark]);
+  return <div ref={ref} className="h-[400px] w-full" />;
+}
