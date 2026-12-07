@@ -32,11 +32,21 @@ function Dots({ item, bulan }: { item: ItemSaran; bulan: string[] }) {
   );
 }
 
+/** Baris label (kiri) – nilai (kanan) untuk kartu item di mobile; sejajar walau label panjang */
+function Fakta({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2">
+      <dt className="text-sm text-slate-500">{label}</dt>
+      <dd className="shrink-0 whitespace-nowrap text-right text-[0.95rem] tabular-nums text-slate-200">{children}</dd>
+    </div>
+  );
+}
+
 function Mini({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-3 sm:px-4">
       <p className="lbl">{label}</p>
-      <p className="mt-0.5 text-xl font-bold tabular-nums">{children}</p>
+      <p className="mt-1 text-xl font-bold tabular-nums sm:mt-0.5">{children}</p>
     </div>
   );
 }
@@ -54,17 +64,50 @@ function BrandItems({ b, bulan, hasPeriode }: { b: BrandSaran; bulan: string[]; 
   ];
 
   return (
-    <div className="border-t border-white/10 bg-black/10 px-4 pb-4 pt-3 sm:px-5">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className="border-t border-white/10 bg-black/10 px-3 pb-4 pt-3 sm:px-5">
+      {/* Mobile: chip bisa digeser ke samping (tanpa membungkus jadi banyak baris) */}
+      <div className="-mx-3 mb-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         {chips.filter((c) => c.k === "all" || c.n > 0).map((c) => (
           <button key={c.k} type="button" aria-pressed={filter === c.k}
             onClick={() => { setFilter(c.k); setSemua(false); }}
-            className={`rounded-full border px-3 py-1 text-sm transition-colors ${filter === c.k ? "border-indigo-400/50 bg-indigo-500/25 font-semibold text-indigo-200" : "border-white/10 text-slate-300 hover:bg-white/10"}`}>
+            className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm transition-colors sm:px-3 sm:py-1 ${filter === c.k ? "border-indigo-400/50 bg-indigo-500/25 font-semibold text-indigo-200" : "border-white/10 text-slate-300 hover:bg-white/10"}`}>
             {c.label} <span className="tabular-nums opacity-70">{c.n}</span>
           </button>
         ))}
       </div>
-      <div className="overflow-x-auto rounded-xl border border-white/10">
+      {/* Mobile: kartu per item */}
+      <ul className="divide-y divide-white/10 overflow-hidden rounded-xl border border-white/10 sm:hidden">
+        {tampil.map((it) => {
+          const st = STATUS_STYLE[it.status];
+          return (
+            <li key={it.barang} className="space-y-3 px-4 py-4">
+              <div>
+                <p className="break-words text-base font-medium leading-snug">{it.barang}</p>
+                {it.kategori && <p className="mt-0.5 text-xs text-slate-500">{it.kategori}</p>}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className={`rounded-full px-2.5 py-0.5 text-sm font-medium ${st.cls}`}>{st.label}</span>
+                {it.status === "sudah" && <span className="text-sm tabular-nums text-slate-400">qty {it.qtyIni.toLocaleString("id-ID")}</span>}
+              </div>
+              <dl className="divide-y divide-white/10 rounded-xl border border-white/10 bg-white/[0.03] px-3.5">
+                {it.bulanAmbil > 0 && (
+                  <>
+                    {hasPeriode && <Fakta label="Riwayat"><Dots item={it} bulan={bulan} /></Fakta>}
+                    <Fakta label="Terakhir diambil">{it.terakhir ? formatTanggal(it.terakhir) : "–"}</Fakta>
+                    <Fakta label="Rata² qty/bln">{Math.round(it.avgQty).toLocaleString("id-ID")}</Fakta>
+                    <Fakta label="Rata² penjualan/bln"><span className="font-semibold">{rp(it.avgRp)}</span></Fakta>
+                  </>
+                )}
+                <Fakta label="Diambil toko lain">{it.tokoLain.toLocaleString("id-ID")} toko</Fakta>
+              </dl>
+            </li>
+          );
+        })}
+        {tampil.length === 0 && <li className="px-4 py-8 text-center text-sm text-slate-500">Tidak ada item.</li>}
+      </ul>
+
+      {/* Tablet / desktop: tabel */}
+      <div className="hidden overflow-x-auto rounded-xl border border-white/10 sm:block">
         <table className="w-full whitespace-nowrap text-base">
           <thead>
             <tr className="border-b border-white/10 bg-white/5 text-left lbl">
@@ -103,7 +146,7 @@ function BrandItems({ b, bulan, hasPeriode }: { b: BrandSaran; bulan: string[]; 
       </div>
       {list.length > LIMIT_AWAL && (
         <button type="button" onClick={() => setSemua((s) => !s)}
-          className="mt-3 rounded-full border border-white/10 px-4 py-2 text-sm text-slate-300 transition-colors hover:bg-white/10">
+          className="mt-3 w-full rounded-full border border-white/10 px-4 py-2.5 text-sm text-slate-300 transition-colors hover:bg-white/10 sm:w-auto sm:py-2">
           {semua ? "Ringkas ▴" : `Tampilkan semua ${list.length.toLocaleString("id-ID")} item ▾`}
         </button>
       )}
@@ -142,47 +185,49 @@ export default function SaranProduk({ hasil, toko, bulanSekarang }: {
 
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-      className="saran-produk rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-5">
+      className="saran-produk rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-4 sm:p-5">
       <button type="button" onClick={() => setPanel((p) => !p)} aria-expanded={panel}
         className="flex w-full flex-wrap items-start justify-between gap-3 text-left">
         <span>
           <span className="flex items-center gap-2 lbl">
-            <Icn e="🎯" className="h-4 w-4" /> Saran Produk · <span className="text-indigo-300">{toko}</span>
+            <Icn e="🎯" className="h-4 w-4" />
+            <span>Saran Produk<span className="hidden sm:inline"> · <span className="text-indigo-300">{toko}</span></span></span>
           </span>
-          <span className="mt-1 block text-sm text-slate-400">
+          <span className="mt-1.5 block break-words text-lg font-semibold leading-snug text-indigo-300 sm:hidden">{toko}</span>
+          <span className="mt-1.5 block text-sm leading-relaxed text-slate-400">
             {hasil.bulanRiwayat.length > 0
               ? <>Item yang diambil toko ini pada <b className="text-slate-300">{ringkas}</b> tetapi belum diambil bulan <b className="text-slate-300">{bulanSekarang}</b>.</>
               : <>Belum ada bulan sebelumnya yang bisa dijadikan riwayat.</>}
           </span>
         </span>
-        <span className="rounded-full border border-white/10 px-2.5 py-0.5 text-[0.75rem] font-medium text-slate-300">{panel ? "Sembunyikan ▴" : "Tampilkan ▾"}</span>
+        <span className="shrink-0 rounded-full border border-white/10 px-2.5 py-0.5 text-[0.75rem] font-medium text-slate-300">{panel ? "Sembunyikan ▴" : "Tampilkan ▾"}</span>
       </button>
 
       {panel && (
-        <div className="mt-4 space-y-4">
+        <div className="mt-5 space-y-5 sm:mt-4 sm:space-y-4">
           {!hasil.adaRiwayat ? (
             <p className="rounded-2xl border border-white/10 bg-white/[0.03] py-10 text-center text-slate-500">
               🔍 Toko ini belum punya transaksi kategori yang disarankan pada {ringkas || "bulan-bulan sebelumnya"}, jadi belum ada dasar untuk saran produk.
             </p>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
                 <Mini label="Item disarankan">{totSaran.toLocaleString("id-ID")}</Mini>
                 <Mini label="Brand">{brands.length.toLocaleString("id-ID")}</Mini>
                 <Mini label="Estimasi potensi / bln"><span className="text-emerald-300">{rpShort(totPotensi)}</span></Mini>
                 <Mini label="Sudah diambil bulan ini">{totSudah.toLocaleString("id-ID")}</Mini>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-full border border-white/10 p-0.5 text-sm">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="flex w-full rounded-full border border-white/10 p-0.5 text-sm sm:inline-flex sm:w-auto">
                   {([[false, "Semua riwayat"], [true, "Rutin (≥ 2 bulan)"]] as const).map(([v, l]) => (
                     <button key={l} type="button" aria-pressed={rutin === v} onClick={() => setRutin(v)}
-                      className={`rounded-full px-3.5 py-1.5 transition-colors ${rutin === v ? "bg-indigo-500/25 font-semibold text-indigo-200" : "text-slate-300 hover:bg-white/10"}`}>{l}</button>
+                      className={`flex-1 whitespace-nowrap rounded-full px-2.5 py-2 transition-colors sm:flex-none sm:px-3.5 sm:py-1.5 ${rutin === v ? "bg-indigo-500/25 font-semibold text-indigo-200" : "text-slate-300 hover:bg-white/10"}`}>{l}</button>
                   ))}
                 </div>
                 {brands.length > 0 && (
                   <button type="button" onClick={() => setBuka(buka.size ? new Set() : new Set(brands.map((b) => b.brand)))}
-                    className="ml-auto rounded-full px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-white/10">
+                    className="self-end rounded-full px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-white/10 sm:ml-auto sm:self-auto">
                     {buka.size ? "Tutup semua brand" : "Buka semua brand"}
                   </button>
                 )}
@@ -200,14 +245,23 @@ export default function SaranProduk({ hasil, toko, bulanSekarang }: {
                     return (
                       <li key={b.brand || "_"} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
                         <button type="button" onClick={() => toggle(b.brand)} aria-expanded={on}
-                          className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.05] sm:gap-4 sm:px-5">
-                          <BrandLogo brand={b.brand} size={36} />
+                          className="flex w-full items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.05] sm:items-center sm:gap-4 sm:px-5 sm:py-3">
+                          <BrandLogo brand={b.brand} size={40} className="mt-0.5 sm:mt-0" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-base font-semibold">{b.brandLabel}</span>
-                            <span className="block text-sm text-slate-400">
-                              {b.items.length} item di brand ini · {b.nSudah} sudah diambil bulan ini
+                            <span className="flex items-start justify-between gap-3">
+                              <span className="block break-words text-base font-semibold leading-snug sm:truncate">{b.brandLabel}</span>
+                              <span className="flex shrink-0 items-center gap-2 sm:hidden">
+                                <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-sm font-semibold tabular-nums text-amber-300">{b.nSaranT} saran</span>
+                                <span aria-hidden className="text-xs opacity-70">{on ? "▾" : "▸"}</span>
+                              </span>
                             </span>
-                            <span className="mt-1.5 block h-1.5 w-full max-w-56 overflow-hidden rounded-full bg-white/10" title={`${cakupan}% item brand sudah diambil bulan ini`}>
+                            <span className="mt-0.5 block text-sm text-slate-400">
+                              {b.items.length} item · {b.nSudah} sudah diambil bulan ini
+                            </span>
+                            <span className="mt-1 block text-sm text-slate-400 sm:hidden">
+                              Estimasi <b className="tabular-nums text-emerald-300">{rpShort(b.potensiT)}</b> / bln
+                            </span>
+                            <span className="mt-2 block h-1.5 w-full max-w-56 overflow-hidden rounded-full bg-white/10" title={`${cakupan}% item brand sudah diambil bulan ini`}>
                               <span className="block h-full rounded-full bg-emerald-400/70" style={{ width: `${cakupan}%` }} />
                             </span>
                           </span>
@@ -215,10 +269,10 @@ export default function SaranProduk({ hasil, toko, bulanSekarang }: {
                             <span className="block text-sm text-slate-400">Estimasi / bln</span>
                             <span className="block font-semibold tabular-nums text-emerald-300">{rpShort(b.potensiT)}</span>
                           </span>
-                          <span className="rounded-full bg-amber-500/15 px-3 py-1 text-sm font-semibold tabular-nums text-amber-300">
+                          <span className="hidden rounded-full bg-amber-500/15 px-3 py-1 text-sm font-semibold tabular-nums text-amber-300 sm:inline">
                             {b.nSaranT} saran
                           </span>
-                          <span aria-hidden className="text-xs opacity-70">{on ? "▾" : "▸"}</span>
+                          <span aria-hidden className="hidden text-xs opacity-70 sm:inline">{on ? "▾" : "▸"}</span>
                         </button>
                         {on && <BrandItems b={b} bulan={hasil.bulanRiwayat} hasPeriode={hasil.bulanRiwayat.length > 0} />}
                       </li>
@@ -227,7 +281,7 @@ export default function SaranProduk({ hasil, toko, bulanSekarang }: {
                 </ul>
               )}
 
-              <p className="text-xs text-slate-500">
+              <p className="text-xs leading-relaxed text-slate-500">
                 Hanya kategori {KATEGORI_SARAN.join(", ")}. Saran dihitung dari pengambilan toko pada {ringkas}; estimasi = rata-rata penjualan per bulan saat item diambil.
                 Titik hijau = bulan item diambil. &quot;Belum pernah&quot; = item brand yang diambil toko lain tetapi belum oleh toko ini.
                 {hasil.brandLengkap > 0 && ` ${hasil.brandLengkap} brand sudah lengkap bulan ini.`}
