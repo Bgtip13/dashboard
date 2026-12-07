@@ -16,6 +16,8 @@ import ProdukKalender from "@/components/ProdukKalender";
 import { FilterBar, FilterGroup } from "@/components/FilterBar";
 import ProdukMultiTrenChart, { WARNA_PRODUK, type ProdukMultiConfig } from "@/components/ProdukMultiTrenChart";
 import ProdukTrenChart, { type ProdukTrenConfig } from "@/components/ProdukTrenChart";
+import SaranProduk from "@/components/SaranProduk";
+import { bulanRiwayat, hitungSaran } from "@/lib/saranProduk";
 
 const PAGE_SIZE = 25;
 const CHART_TOP = 10; // ← jumlah batang grafik
@@ -112,6 +114,27 @@ function ProdukPageContent() {
     return hit ?? bulanList[bulanList.length - 1];
   }, [bulanList, bulanPilih]);
 
+  // Saran Produk aktif hanya saat melihat BULAN BERJALAN tanpa filter rentang tanggal
+  const labelSekarang = useMemo(() => {
+    const now = new Date();
+    return `${NAMA_BULAN[now.getMonth()]} ${now.getFullYear()}`;
+  }, []);
+  const modeSaran = Boolean(bulanEff) && bulanEff === labelSekarang && !periodeAktif;
+  // Kombinasi unik area/kategori/brand/toko pada 3 bulan sebelumnya. Dipakai agar toko yang BELUM
+  // transaksi bulan ini (paling butuh saran) tetap bisa dipilih di dropdown Toko.
+  const kombinasiRiwayat = useMemo(() => {
+    if (!modeSaran) return [];
+    const seen = new Set<string>();
+    const out: { area: string; kategori: string; brand: string; toko: string }[] = [];
+    for (const b of bulanRiwayat(semua, labelSekarang)) for (const r of b.rows) {
+      const key = `${r.area}|${r.kategori}|${r.brand}|${r.pelanggan}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ area: r.area, kategori: r.kategori, brand: r.brand, toko: r.pelanggan });
+    }
+    return out;
+  }, [modeSaran, semua, labelSekarang]);
+
   const data = useMemo(() => {
     if (!semua || !bulanEff) return undefined;
     const rows = bulanEff === SEMUA_BULAN || periodeAktif
@@ -193,6 +216,15 @@ function ProdukPageContent() {
         }
         if (ok) { const v = val[k](r); if (v) set.add(v); }
       }
+      if (k === "toko") {
+        for (const r of kombinasiRiwayat) {
+          let ok = true;
+          for (const o of keys) {
+            if (o !== k && cur[o] !== "ALL" && r[o] !== cur[o]) { ok = false; break; }
+          }
+          if (ok && r.toko) set.add(r.toko);
+        }
+      }
       return Array.from(set).sort();
     };
     // Ulangi sampai stabil (maks. 5×): mengubah satu pilihan jadi ALL bisa melebarkan opsi lainnya
@@ -208,7 +240,13 @@ function ProdukPageContent() {
       areaEff: cur.area, kategoriEff: cur.kategori, brandEff: cur.brand, tokoEff: cur.toko,
       areas: opsi.area, kategoris: opsi.kategori, brands: opsi.brand, tokos: opsi.toko,
     };
-  }, [baseRows, area, kategori, brand, toko]);
+  }, [baseRows, area, kategori, brand, toko, kombinasiRiwayat]);
+
+  // Saran produk untuk toko terpilih (bulan berjalan): item 3 bulan terakhir yang belum diambil bulan ini
+  const hasilSaran = useMemo(
+    () => (modeSaran && tokoEff !== "ALL" ? hitungSaran(semua, tokoEff, labelSekarang) : null),
+    [modeSaran, tokoEff, semua, labelSekarang],
+  );
 
   const filtered = useMemo(() => baseRows.filter((r) =>
     (areaEff === "ALL" || r.area === areaEff) &&
@@ -559,6 +597,14 @@ function ProdukPageContent() {
           <CountUp value={barangUnik} className="mt-1 block text-3xl font-bold tabular-nums" />
         </StatCard>
       </div>
+
+      {/* Saran produk: muncul saat toko dipilih pada bulan berjalan */}
+      {hasilSaran && <SaranProduk key={tokoEff} hasil={hasilSaran} toko={tokoEff} bulanSekarang={labelSekarang} />}
+      {tokoEff !== "ALL" && !modeSaran && bulanList.includes(labelSekarang) && (
+        <p className="-mt-3 text-sm text-slate-400">
+          💡 Pilih bulan <b className="text-slate-300">{labelSekarang}</b> dan kosongkan filter tanggal untuk melihat saran produk toko ini.
+        </p>
+      )}
 
       {/* Menu grafik: klik untuk membuka / menutup, boleh lebih dari satu */}
       <div className="produk-chart-controls flex flex-wrap items-center gap-2 rounded-[1.6rem] border border-white/10 bg-white/[0.03] p-3">
