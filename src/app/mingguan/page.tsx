@@ -7,7 +7,7 @@ import { fetchWeekly, fetchMonthly, fetchDaily } from "@/lib/api";
 import { badgeTone, getBadge } from "@/lib/badge";
 import { useTheme } from "@/app/providers";
 import { rp } from "@/lib/utils";
-import VelocityChart, { AREA_DAYS, weekDaySums } from "@/features/weekly/VelocityChart";
+import VelocityChart, { PEAK_LABELS, VEL_AREAS, weekDaySums } from "@/features/weekly/VelocityChart";
 import WeeklyTable from "@/features/weekly/WeeklyTable";
 import PageHeader from "@/components/PageHeader";
 import CountUp from "@/components/CountUp";
@@ -83,13 +83,13 @@ function MingguanPageContent() {
   }, [week, monthly, area, rows, weekIdx]);
   const act = rows.reduce((s, r) => s + weekIdx.reduce((t, w) => t + (r.act?.[w] ?? 0), 0), 0);
   /** Area yang punya data harian (TAB tidak) */
-  const velAreas = useMemo(() => areas.filter((a) => a in AREA_DAYS), [areas]);
+  const velAreas = useMemo(() => areas.filter((a) => (VEL_AREAS as readonly string[]).includes(a)), [areas]);
   const targetArea = (a: string) => (data?.rows ?? []).filter((r) => r.area === a).reduce((sum, r) => sum + (r.targetPerMinggu ?? 0), 0);
   const progres = velAreas.map((a) => {
     const t = targetArea(a) * weekIdx.length;
     const parts = weekIdx.map((w) => weekDaySums(daily, a, w));
     const s1 = parts.reduce((x, p) => x + p.s1, 0), s2 = parts.reduce((x, p) => x + p.s2, 0);
-    return { a, t, s1, s2, d1: AREA_DAYS[a][0], d2: AREA_DAYS[a][1], pct: t ? ((s1 + s2) / t) * 100 : 0 };
+    return { a, t, s1, s2, d1: PEAK_LABELS[0], d2: PEAK_LABELS[1], pct: t ? ((s1 + s2) / t) * 100 : 0 };
   });
   const pcp = tgt ? (act / tgt) * 100 : 0;
   const badge = getBadge(pcp);
@@ -135,7 +135,7 @@ function MingguanPageContent() {
 
       <section className="weekly-chart-grid weekly-chart-single">
         <article className="weekly-chart-panel weekly-chart-primary">
-          <div className="chart-panel-heading"><div><span className="lbl">SALES VELOCITY</span><h2>Progres target mingguan</h2><p>SOLO (Senin + Kamis), DIY (Selasa + Jumat), SEMARANG (Rabu + Sabtu). Warna gelap = hari pertama, warna terang = tambahan hari kedua.</p></div><span className="chart-panel-tag">HARIAN</span></div>
+          <div className="chart-panel-heading"><div><span className="lbl">SALES VELOCITY</span><h2>Progres target mingguan</h2><p>Setiap area dibagi dua periode per minggu: Peak1 (Senin–Rabu) dan Peak2 (Kamis–Sabtu). Warna gelap = Peak1, warna terang = tambahan Peak2.</p></div><span className="chart-panel-tag">HARIAN</span></div>
           {velAreas.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Area ini tidak memiliki data harian.</p>
             : dailyLoading ? <p className="py-10 text-center text-sm text-slate-500">Memuat data harian…</p>
             : <VelocityChart daily={daily} areas={velAreas} weekIdx={weekIdx} weekLabels={[...WEEKS]} targetOf={targetArea} />}
@@ -148,7 +148,7 @@ function MingguanPageContent() {
                     <i className="vel-a" style={{ width: `${p.t ? Math.min((p.s1 / p.t) * 100, 100) : 0}%`, background: p.a === "SOLO" ? "#1d4ed8" : p.a === "DIY" ? "#0f766e" : "#6d28d9" }} />
                     <i className="vel-b" style={{ width: `${p.t ? Math.min((p.s2 / p.t) * 100, Math.max(100 - (p.s1 / p.t) * 100, 0)) : 0}%`, background: p.a === "SOLO" ? "#60a5fa" : p.a === "DIY" ? "#2dd4bf" : "#a78bfa" }} />
                   </div>
-                  <div className="vel-foot"><span>{p.d1.charAt(0) + p.d1.slice(1).toLowerCase()}: {rp(p.s1)}</span><span>{p.d2.charAt(0) + p.d2.slice(1).toLowerCase()}: {rp(p.s2)}</span></div>
+                  <div className="vel-foot"><span>{p.d1} (Sen–Rab): {rp(p.s1)}</span><span>{p.d2} (Kam–Sab): {rp(p.s2)}</span></div>
                 </div>
               ))}
             </div>
