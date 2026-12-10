@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { useECharts } from "@/hooks/useECharts";
 import { useTheme } from "@/app/providers";
@@ -33,6 +34,18 @@ export function weekDaySums(daily: DailyPayload | undefined, area: string, w: nu
   return { s1, s2, total: s1 + s2, d1, d2 };
 }
 
+/** Skala mengikuti font-size root (rem) supaya teks chart ikut membesar di layar lebar, sama seperti teks HTML lain. */
+function useRootScale() {
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    const f = () => setK((parseFloat(getComputedStyle(document.documentElement).fontSize) / 16) || 1);
+    f();
+    window.addEventListener("resize", f);
+    return () => window.removeEventListener("resize", f);
+  }, []);
+  return k;
+}
+
 export default function VelocityChart({
   daily, areas, weekIdx, weekLabels, targetOf,
 }: {
@@ -40,6 +53,8 @@ export default function VelocityChart({
   /** target mingguan area */ targetOf: (area: string) => number;
 }) {
   const { isDark } = useTheme();
+  const k = useRootScale();
+  const fs = (n: number) => Math.round(n * k * 10) / 10;
   const txt = isDark ? "#e2e8f0" : "#1e293b";
   const sub = isDark ? "#94a3b8" : "#475569";
   const line = isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.10)";
@@ -50,11 +65,11 @@ export default function VelocityChart({
     const [d1, d2] = AREA_DAYS[a];
     const [c1, c2] = TONE[a];
     series.push(
-      { name: `${a} · ${LABEL(d1)}`, type: "bar", stack: a, barMaxWidth: 34, itemStyle: { color: c1 }, emphasis: { focus: "series" },
+      { name: `${a} · ${LABEL(d1)}`, type: "bar", stack: a, barMaxWidth: fs(64), itemStyle: { color: c1 }, emphasis: { focus: "series" },
         data: weekIdx.map((w) => weekDaySums(daily, a, w).s1) },
-      { name: `${a} · ${LABEL(d2)}`, type: "bar", stack: a, barMaxWidth: 34, itemStyle: { color: c2, borderRadius: [5, 5, 0, 0] }, emphasis: { focus: "series" },
+      { name: `${a} · ${LABEL(d2)}`, type: "bar", stack: a, barMaxWidth: fs(64), itemStyle: { color: c2, borderRadius: [6, 6, 0, 0] }, emphasis: { focus: "series" },
         label: {
-          show: true, position: "top", color: txt, fontSize: 12, fontWeight: 600,
+          show: true, position: "top", color: txt, fontSize: fs(16), fontWeight: 700,
           formatter: (p: { dataIndex: number }) => { const t = weekDaySums(daily, a, weekIdx[p.dataIndex]).total; return t ? rpShort(t) : ""; },
         },
         data: weekIdx.map((w) => weekDaySums(daily, a, w).s2) },
@@ -62,11 +77,11 @@ export default function VelocityChart({
   }
   const option: EChartsOption = {
     textStyle: { fontFamily: "Outfit, sans-serif" },
-    grid: { left: 8, right: 12, top: 56, bottom: 8, containLabel: true },
-    legend: { top: 0, type: "scroll", textStyle: { color: txt, fontSize: 13 }, itemWidth: 14, itemHeight: 10, icon: "roundRect" },
+    grid: { left: 8, right: 16, top: fs(76), bottom: 8, containLabel: true },
+    legend: { top: 0, type: "scroll", textStyle: { color: txt, fontSize: fs(16) }, itemWidth: fs(18), itemHeight: fs(12), itemGap: fs(22), icon: "roundRect" },
     tooltip: {
       trigger: "axis", axisPointer: { type: "shadow" }, confine: true,
-      backgroundColor: isDark ? "#1f2024" : "#ffffff", borderColor: line, textStyle: { color: txt, fontSize: 13 },
+      backgroundColor: isDark ? "#1f2024" : "#ffffff", borderColor: line, padding: [fs(12), fs(16)], textStyle: { color: txt, fontSize: fs(16), lineHeight: fs(24) },
       formatter: (ps: unknown) => {
         const arr = ps as { dataIndex: number; axisValueLabel: string }[];
         const i = arr[0].dataIndex, w = weekIdx[i];
@@ -79,10 +94,10 @@ export default function VelocityChart({
         return h;
       },
     },
-    xAxis: { type: "category", data: cats, axisLabel: { color: txt, fontSize: 15, fontWeight: 600 }, axisLine: { lineStyle: { color: line } }, axisTick: { show: false } },
-    yAxis: { type: "value", axisLabel: { color: sub, fontSize: 13, formatter: (v: number) => rpShort(v) }, splitLine: { lineStyle: { color: line } } },
+    xAxis: { type: "category", data: cats, axisLabel: { color: txt, fontSize: fs(18), fontWeight: 700, margin: fs(14) }, axisLine: { lineStyle: { color: line } }, axisTick: { show: false } },
+    yAxis: { type: "value", axisLabel: { color: sub, fontSize: fs(15), margin: fs(12), formatter: (v: number) => rpShort(v) }, splitLine: { lineStyle: { color: line } } },
     series,
   };
-  const ref = useECharts(option, [daily, areas.join(), weekIdx.join(), isDark]);
-  return <div ref={ref} className="h-[400px] w-full" />;
+  const ref = useECharts(option, [daily, areas.join(), weekIdx.join(), isDark, k]);
+  return <div ref={ref} className="w-full" style={{ height: Math.round(520 * k) }} />;
 }
