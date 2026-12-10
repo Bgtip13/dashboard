@@ -7,16 +7,16 @@ import { fetchWeekly, fetchMonthly, fetchDaily } from "@/lib/api";
 import { badgeTone, getBadge } from "@/lib/badge";
 import { useTheme } from "@/app/providers";
 import { rp } from "@/lib/utils";
-import VelocityChart, { PEAK_LABELS, VEL_AREAS, weekDaySums } from "@/features/weekly/VelocityChart";
+import VelocityChart, { PEAK_LABELS, VEL_AREAS, monthWeeks, weekDaySums } from "@/features/weekly/VelocityChart";
 import WeeklyTable from "@/features/weekly/WeeklyTable";
 import PageHeader from "@/components/PageHeader";
 import CountUp from "@/components/CountUp";
 import Icn from "@/components/Icn";
 
 const AREAS = ["GLOBAL", "SOLO", "DIY", "SEMARANG", "TAB"] as const;
-const WEEKS = ["M1", "M2", "M3", "M4", "M5"] as const;
 type Area = (typeof AREAS)[number];
-type WeekSel = (typeof WEEKS)[number] | "ALL";
+/** "ALL" atau "M1".."M6" — jumlah minggu dinamis mengikuti kalender bulan berjalan */
+type WeekSel = string;
 
 function Pills<T extends string>({ items, value, onChange, id }: {
   items: readonly T[]; value: T; onChange: (v: T) => void; id: string;
@@ -46,18 +46,24 @@ function MingguanPageContent() {
     const raw = (sp.get("area") ?? "").toUpperCase();
     return (AREAS as readonly string[]).includes(raw) ? (raw as Area) : "GLOBAL";
   });
-  const [week, setWeek] = useState<WeekSel>(() => {
+  const [weekRaw, setWeek] = useState<WeekSel>(() => {
     const raw = (sp.get("minggu") ?? "").toUpperCase();
-    return (["ALL", ...WEEKS] as readonly string[]).includes(raw) ? (raw as WeekSel) : "ALL";
+    return /^(ALL|M[1-6])$/.test(raw) ? raw : "ALL";
   });
+  /** Minggu kalender bulan ini (Senin–Minggu), jumlahnya 4–6 tergantung bulan */
+  const weeks = useMemo(() => monthWeeks(daily), [daily]);
+  const weekLabels = useMemo(() => weeks.map((w) => w.label), [weeks]);
+  /** Kalau minggu yang dipilih tidak ada di bulan ini (mis. M6), kembali ke ALL */
+  const week = weekLabels.includes(weekRaw) ? weekRaw : "ALL";
+  const weekInfo = weeks.find((w) => w.label === week);
 
   const rows = useMemo(
     () => (data?.rows ?? []).filter((r) => (area === "GLOBAL" ? r.area !== "GLOBAL" : r.area === area)),
     [data, area]
   );
   const weekIdx = useMemo(
-    () => (week === "ALL" ? [0, 1, 2, 3, 4] : [WEEKS.indexOf(week as (typeof WEEKS)[number])]),
-    [week]
+    () => (week === "ALL" ? weeks.map((_, i) => i) : [weekLabels.indexOf(week)]),
+    [week, weeks, weekLabels]
   );
   const areas = useMemo(() => {
     const all = data?.rows ?? [];
@@ -68,7 +74,7 @@ function MingguanPageContent() {
 
   /** Target Periode:
    *  week = ALL   -> target bulanan (sama dengan halaman Bulanan utk area terpilih)
-   *  week = M1-M5 -> gabungan target mingguan area terpilih (GLOBAL = SOLO+DIY+SEMARANG+TAB) */
+   *  week = M1-Mn -> gabungan target mingguan area terpilih (GLOBAL = SOLO+DIY+SEMARANG+TAB) */
   const tgt = useMemo(() => {
     if (week === "ALL") {
       const all = monthly?.rows ?? [];
@@ -99,14 +105,14 @@ function MingguanPageContent() {
       <PageHeader crumb="Mingguan" title="Pencapaian Mingguan"
         sub={isLoading ? "Memuat…" : `Diperbarui ${new Date(data!.updatedAt).toLocaleString("id-ID")}`}>
         <Pills items={AREAS} value={area} onChange={setArea} id="w-area" />
-        <Pills items={["ALL", ...WEEKS] as const} value={week} onChange={setWeek} id="w-week" />
+        <Pills items={["ALL", ...weekLabels]} value={week} onChange={setWeek} id="w-week" />
       </PageHeader>
 
       <div className="weekly-kpi-grid">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
           className="weekly-kpi-card">
           <p className="lbl">
-            {week === "ALL" ? "Target Bulanan" : "Target Mingguan"}
+            {week === "ALL" ? "Target Bulanan" : `Target Mingguan · ${week}${weekInfo ? ` (tgl ${weekInfo.from}–${weekInfo.to})` : ""}`}
           </p>
           <CountUp value={tgt} format={rp} className="num-xl mt-2 block text-[2.2rem]" />
         </motion.div>
@@ -135,10 +141,10 @@ function MingguanPageContent() {
 
       <section className="weekly-chart-grid weekly-chart-single">
         <article className="weekly-chart-panel weekly-chart-primary">
-          <div className="chart-panel-heading"><div><span className="lbl">SALES VELOCITY</span><h2>Progres target mingguan</h2><p>Setiap area dibagi dua periode per minggu: Peak1 (Senin–Rabu) dan Peak2 (Kamis–Sabtu). Warna gelap = Peak1, warna terang = tambahan Peak2.</p></div><span className="chart-panel-tag">HARIAN</span></div>
+          <div className="chart-panel-heading"><div><span className="lbl">SALES VELOCITY</span><h2>Progres target mingguan</h2><p>M1–M5 mengikuti minggu kalender (mulai Senin). Setiap area dibagi dua periode per minggu: Peak1 (Senin–Rabu) dan Peak2 (Kamis–Sabtu). Warna gelap = Peak1, warna terang = tambahan Peak2.</p></div><span className="chart-panel-tag">HARIAN</span></div>
           {velAreas.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Area ini tidak memiliki data harian.</p>
             : dailyLoading ? <p className="py-10 text-center text-sm text-slate-500">Memuat data harian…</p>
-            : <VelocityChart daily={daily} areas={velAreas} weekIdx={weekIdx} weekLabels={[...WEEKS]} targetOf={targetArea} />}
+            : <VelocityChart daily={daily} areas={velAreas} weekIdx={weekIdx} weekLabels={weekLabels} targetOf={targetArea} />}
           {velAreas.length > 0 && !dailyLoading && (
             <div className="vel-progress">
               {progres.map((p) => (
