@@ -6,32 +6,37 @@ import { useTheme } from "@/app/providers";
 import { rp, rpShort } from "@/lib/utils";
 import type { DailyPayload } from "@/lib/types";
 
-/** Hari kunjungan per area: [hari pertama, hari kedua] */
-export const AREA_DAYS: Record<string, [string, string]> = {
-  SOLO: ["SENIN", "KAMIS"],
-  DIY: ["SELASA", "JUMAT"],
-  SEMARANG: ["RABU", "SABTU"],
-};
-const LABEL = (d: string) => d.charAt(0) + d.slice(1).toLowerCase();
-/** warna1 (hari pertama, lebih gelap) & warna2 (hari kedua, lebih terang) per area */
+/** Pembagian minggu yang sama untuk semua area:
+ *  Peak1 = Senin–Rabu, Peak2 = Kamis–Sabtu (Minggu tidak dihitung). */
+export const PEAKS = {
+  Peak1: ["SENIN", "SELASA", "RABU"],
+  Peak2: ["KAMIS", "JUMAT", "SABTU"],
+} as const;
+export const PEAK_LABELS = ["Peak1", "Peak2"] as const;
+/** Area yang punya data harian (TAB tidak) */
+export const VEL_AREAS = ["SOLO", "DIY", "SEMARANG"] as const;
+const P1 = PEAKS.Peak1 as readonly string[];
+const P2 = PEAKS.Peak2 as readonly string[];
+/** warna1 (Peak1, lebih gelap) & warna2 (Peak2, lebih terang) per area */
 const TONE: Record<string, [string, string]> = {
   SOLO: ["#1d4ed8", "#60a5fa"],
   DIY: ["#0f766e", "#2dd4bf"],
   SEMARANG: ["#6d28d9", "#a78bfa"],
 };
 
-/** Omset area pada hari-hari tertentu di minggu ke-w (0-based; minggu = tanggal 7w+1 .. 7w+7) */
+/** Omset area per peak di minggu ke-w (0-based; minggu = tanggal 7w+1 .. 7w+7).
+ *  s1 = Peak1 (Senin–Rabu), s2 = Peak2 (Kamis–Sabtu). */
 export function weekDaySums(daily: DailyPayload | undefined, area: string, w: number) {
   const a = daily?.areas[area];
-  const [d1, d2] = AREA_DAYS[area] ?? ["", ""];
   let s1 = 0, s2 = 0;
   if (a) {
     for (let d = w * 7; d < Math.min(w * 7 + 7, 31); d++) {
-      if (a.dayNames[d] === d1) s1 += a.daily[d] ?? 0;
-      else if (a.dayNames[d] === d2) s2 += a.daily[d] ?? 0;
+      const name = a.dayNames[d];
+      if (P1.includes(name)) s1 += a.daily[d] ?? 0;
+      else if (P2.includes(name)) s2 += a.daily[d] ?? 0;
     }
   }
-  return { s1, s2, total: s1 + s2, d1, d2 };
+  return { s1, s2, total: s1 + s2, d1: PEAK_LABELS[0], d2: PEAK_LABELS[1] };
 }
 
 /** Skala mengikuti font-size root (rem) supaya teks chart ikut membesar di layar lebar, sama seperti teks HTML lain. */
@@ -62,12 +67,12 @@ export default function VelocityChart({
 
   const series: NonNullable<EChartsOption["series"]> = [];
   for (const a of areas) {
-    const [d1, d2] = AREA_DAYS[a];
+    const [d1, d2] = PEAK_LABELS;
     const [c1, c2] = TONE[a];
     series.push(
-      { name: `${a} · ${LABEL(d1)}`, type: "bar", stack: a, barMaxWidth: fs(64), itemStyle: { color: c1 }, emphasis: { focus: "series" },
+      { name: `${a} · ${d1}`, type: "bar", stack: a, barMaxWidth: fs(64), itemStyle: { color: c1 }, emphasis: { focus: "series" },
         data: weekIdx.map((w) => weekDaySums(daily, a, w).s1) },
-      { name: `${a} · ${LABEL(d2)}`, type: "bar", stack: a, barMaxWidth: fs(64), itemStyle: { color: c2, borderRadius: [6, 6, 0, 0] }, emphasis: { focus: "series" },
+      { name: `${a} · ${d2}`, type: "bar", stack: a, barMaxWidth: fs(64), itemStyle: { color: c2, borderRadius: [6, 6, 0, 0] }, emphasis: { focus: "series" },
         label: {
           show: true, position: "top", color: txt, fontSize: fs(16), fontWeight: 700,
           formatter: (p: { dataIndex: number }) => { const t = weekDaySums(daily, a, weekIdx[p.dataIndex]).total; return t ? rpShort(t) : ""; },
@@ -89,7 +94,7 @@ export default function VelocityChart({
         for (const a of areas) {
           const r = weekDaySums(daily, a, w), t = targetOf(a);
           h += `<div style="margin-top:6px"><b>${a}</b> — ${rp(r.total)}${t ? ` (${((r.total / t) * 100).toFixed(1)}% dari ${rp(t)})` : ""}`
-            + `<br/>${LABEL(r.d1)}: ${rp(r.s1)} · ${LABEL(r.d2)}: ${rp(r.s2)}</div>`;
+            + `<br/>${r.d1} (Sen–Rab): ${rp(r.s1)} · ${r.d2} (Kam–Sab): ${rp(r.s2)}</div>`;
         }
         return h;
       },
