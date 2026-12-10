@@ -275,7 +275,7 @@ const MONTH_WORDS: [string, number][] = [
 
 const WORD_NUM: Record<string, number> = {
   satu: 1, pertama: 1, dua: 2, kedua: 2, tiga: 3, ketiga: 3,
-  empat: 4, keempat: 4, lima: 5, kelima: 5,
+  empat: 4, keempat: 4, lima: 5, kelima: 5, enam: 6, keenam: 6,
 };
 
 /** Indeks bulan (0–11) dari teks bebas, null kalau tidak disebut. */
@@ -323,7 +323,7 @@ const SEARCH_VERBS = ["cari", "carikan", "temukan", "temuin", "search", "cek", "
 
 const PAGE_WORDS: Record<AsistenPage, readonly string[]> = {
   produk: ["produk", "barang", "brand", "merek", "sku", "item", "artikel"],
-  mingguan: ["minggu", "mingguan", "week", "w1", "w2", "w3", "w4", "w5"],
+  mingguan: ["minggu", "mingguan", "week", "w1", "w2", "w3", "w4", "w5", "w6"],
   dap: [
     "dap", "toko", "tokonya", "outlet", "pelanggan", "kabupaten", "kecamatan", "churn",
     "omset", "omzet", "penjualan", "jualan", "sales",
@@ -502,14 +502,14 @@ function matchProdukUrut(t: string[]): string | null {
 }
 
 function matchMinggu(t: string[]): string | null {
-  const direct = t.find((w) => /^w[1-5]$/.test(w));
+  const direct = t.find((w) => /^w[1-6]$/.test(w));
   if (direct) return `M${direct.slice(1)}`;
   const pos = t.findIndex((w) => w === "minggu" || w === "week");
   if (pos >= 0) {
     let j = pos + 1;
     if (t[j] === "ke" || t[j] === "yang") j += 1;
     const v = t[j];
-    if (v && /^[1-5]$/.test(v)) return `M${v}`;
+    if (v && /^[1-6]$/.test(v)) return `M${v}`;
     if (v && WORD_NUM[v]) return `M${WORD_NUM[v]}`;
   }
   const w = t.find((x) => WORD_NUM[x]);
@@ -568,8 +568,8 @@ export function normalizeParam(page: AsistenPage, key: string, value: string): s
     case "minggu": {
       const up = v.toUpperCase();
       if (up === "ALL") return "ALL";
-      if (/^M[1-5]$/.test(up)) return up;
-      if (/^[1-5]$/.test(up)) return `M${up}`;
+      if (/^M[1-6]$/.test(up)) return up;
+      if (/^[1-6]$/.test(up)) return `M${up}`;
       const w = WORD_NUM[v.toLowerCase()];
       return w ? `M${w}` : null;
     }

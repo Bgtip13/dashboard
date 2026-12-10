@@ -63,7 +63,7 @@ function toWeekly(vals: string[][]): WeeklyPayload {
   const cJ = col(map, "JABATAN"), cA = col(map, "AREA"), cN = col(map, "NAMA SDM", "NAMA");
   const cT = col(map, "TGT/MGG", "TGTMGG", "TGT PER MINGGU", "TGT");
   if (cN === -1) return { updatedAt: new Date().toISOString(), rows: [] };
-  const cM = [1, 2, 3, 4, 5].map((i) => {
+  const cM = [1, 2, 3, 4, 5, 6].map((i) => {
     for (let j = 0; j < head.length; j++) {
       if (String(head[j] ?? "").includes("%")) continue;
       const n = norm(head[j]);
