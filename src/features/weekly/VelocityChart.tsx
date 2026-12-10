@@ -24,16 +24,60 @@ const TONE: Record<string, [string, string]> = {
   SEMARANG: ["#6d28d9", "#a78bfa"],
 };
 
-/** Omset area per peak di minggu ke-w (0-based; minggu = tanggal 7w+1 .. 7w+7).
+const CAL_NAMES = ["MINGGU", "SENIN", "SELASA", "RABU", "KAMIS", "JUMAT", "SABTU"];
+
+/** Nama hari tiap tanggal (index 0 = tgl 1). Pakai nama hari dari sheet;
+ *  kalau kosong, hitung dari kalender bulan berjalan. */
+function dayNamesOf(sheet: string[], now = new Date()): string[] {
+  const y = now.getFullYear(), m = now.getMonth();
+  const dim = new Date(y, m + 1, 0).getDate();
+  return Array.from({ length: 31 }, (_, d) =>
+    sheet[d] || (d < dim ? CAL_NAMES[new Date(y, m, d + 1).getDay()] : ""));
+}
+
+/** Minggu kalender (Senin–Minggu) untuk tiap tanggal, 0-based (0 = M1).
+ *  Minggu baru dimulai tiap SENIN, jadi jumlah minggu dinamis (4–6) sesuai kalender.
+ *  Contoh tgl 1 = Selasa → M1 = tgl 1–6, M2 = tgl 7–13, dst.
+ *  Kalau bulan diawali hari Minggu saja, hari itu ikut M1 bersama minggu berikutnya
+ *  (supaya M1 tidak kosong). Tanggal di luar bulan = -1. */
+export function calendarWeeks(names: string[]): number[] {
+  let w = 0, hasWorkday = false;
+  return names.map((n) => {
+    if (!n) return -1;
+    if (n === "SENIN" && hasWorkday) { w++; hasWorkday = false; }
+    if (n !== "MINGGU") hasWorkday = true;
+    return w;
+  });
+}
+
+export interface WeekInfo { label: string; from: number; to: number; }
+
+/** Daftar minggu bulan berjalan (M1..Mn) beserta rentang tanggalnya.
+ *  Nama hari diambil dari sheet harian area mana pun yang terisi, fallback ke kalender. */
+export function monthWeeks(daily: DailyPayload | undefined, now = new Date()): WeekInfo[] {
+  const sheet = Object.values(daily?.areas ?? {}).find((a) => a.dayNames.some(Boolean))?.dayNames ?? [];
+  const weeks = calendarWeeks(dayNamesOf(sheet, now));
+  const out: WeekInfo[] = [];
+  weeks.forEach((w, d) => {
+    if (w < 0) return;
+    if (!out[w]) out[w] = { label: `M${w + 1}`, from: d + 1, to: d + 1 };
+    else out[w].to = d + 1;
+  });
+  return out;
+}
+
+/** Omset area per peak di minggu kalender ke-w (0-based).
  *  s1 = Peak1 (Senin–Rabu), s2 = Peak2 (Kamis–Sabtu). */
 export function weekDaySums(daily: DailyPayload | undefined, area: string, w: number) {
   const a = daily?.areas[area];
   let s1 = 0, s2 = 0;
   if (a) {
-    for (let d = w * 7; d < Math.min(w * 7 + 7, 31); d++) {
-      const name = a.dayNames[d];
-      if (P1.includes(name)) s1 += a.daily[d] ?? 0;
-      else if (P2.includes(name)) s2 += a.daily[d] ?? 0;
+    const names = dayNamesOf(a.dayNames);
+    const weeks = calendarWeeks(names);
+    for (let d = 0; d < 31; d++) {
+      if (weeks[d] !== w) continue;
+      if (P1.includes(names[d])) s1 += a.daily[d] ?? 0;
+      else if (P2.includes(names[d])) s2 += a.daily[d] ?? 0;
     }
   }
   return { s1, s2, total: s1 + s2, d1: PEAK_LABELS[0], d2: PEAK_LABELS[1] };

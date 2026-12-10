@@ -5,7 +5,7 @@ import { useTheme } from "@/app/providers";
 import { rp } from "@/lib/utils";
 import type { WeeklyRow } from "@/lib/types";
 
-const WEEK_LABELS = ["M1", "M2", "M3", "M4", "M5"];
+const label = (w: number) => `M${w + 1}`;
 
 export default function WeeklyTable({ rows, weekIdx }: { rows: WeeklyRow[]; weekIdx: number[] }) {
   const { isDark } = useTheme();
@@ -20,8 +20,8 @@ export default function WeeklyTable({ rows, weekIdx }: { rows: WeeklyRow[]; week
               <th className="px-5 py-3.5">Nama SDM</th>
               <th className="px-5 py-3.5 text-right">TGT/MGG</th>
               {weekIdx.flatMap((w) => [
-                <th key={`a${w}`} className="px-5 py-3.5 text-right">ACT {WEEK_LABELS[w]}</th>,
-                <th key={`p${w}`} className="px-5 py-3.5 text-right">{WEEK_LABELS[w]}%</th>,
+                <th key={`a${w}`} className="px-5 py-3.5 text-right">ACT {label(w)}</th>,
+                <th key={`p${w}`} className="px-5 py-3.5 text-right">{label(w)}%</th>,
               ])}
             </tr>
           </thead>
