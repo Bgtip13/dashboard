@@ -763,10 +763,13 @@ html.print-mode .print-root .overflow-x-auto,
 html.print-mode .print-root .monthly-indicator-table-wrap { overflow: visible !important; }
 html.print-mode .print-root table { font-size: .8rem; }
 html.print-mode .print-root thead th, html.print-mode .print-root tbody td { padding-top: 6px !important; padding-bottom: 6px !important; }
-html.print-mode .print-root .print-chart { height: 300px !important; }
-html.print-mode .print-root .monthly-main-number { font-size: 4.2rem; }
-html.print-mode .print-root .monthly-overview-copy { padding: 22px 26px; }
-html.print-mode .print-root .gauge-card { padding-block: 12px; }
+/* Kunci tata letak desktop (di cetak, lebar viewport bisa terbaca sempit → media query mobile ikut aktif) */
+html.print-mode .print-root .weekly-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+html.print-mode .print-root .monthly-overview { grid-template-columns: minmax(0, 1.45fr) minmax(280px, .75fr) !important; }
+html.print-mode .print-root .monthly-overview-side { border-left: 1px solid var(--card-border) !important; border-top: 0 !important; }
+html.print-mode .print-root .gauge-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+html.print-mode .print-root .gauge-grid-area { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) !important; }
+html.print-mode .print-root .monthly-total-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 html.print-mode .print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
 /* Ctrl+P langsung (tanpa tombol): tetap buang sidebar/kontrol & rapikan margin */

@@ -4,6 +4,7 @@ import { previewTheme } from "@/app/providers";
 const MARGIN_MM = 8;
 const PAGE_W = 1058;
 const PAGE_H = 712;
+const DESKTOP_W = 1700;
 
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -56,7 +57,7 @@ export async function cetakSatuHalaman(): Promise<void> {
   };
 
   document.head.appendChild(style);
-  html.style.setProperty("--print-w", `${PAGE_W}px`);
+  html.style.setProperty("--print-w", `${DESKTOP_W}px`);
   html.style.setProperty("--print-zoom", "1");
   html.classList.add("print-mode");
   previewTheme(false);
@@ -66,7 +67,8 @@ export async function cetakSatuHalaman(): Promise<void> {
   try {
     await settle(700);
     // ukur pada skala 1, lalu perkecil secukupnya agar muat satu halaman
-    const z = Math.min(1, PAGE_H / root.scrollHeight, PAGE_W / root.scrollWidth);
+    // lebar layout minimal selebar layar desktop supaya bentuk grafik/kartu sama seperti di layar
+    const z = Math.min(1, PAGE_H / root.scrollHeight, PAGE_W / Math.max(root.scrollWidth, DESKTOP_W));
     html.style.setProperty("--print-zoom", z.toFixed(4));
     html.style.setProperty("--print-w", `${(PAGE_W / z).toFixed(1)}px`);
     await settle(500);
