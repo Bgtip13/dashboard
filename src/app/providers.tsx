@@ -32,6 +32,13 @@ function writeTheme(v: boolean) {
   listeners.forEach((l) => l());
 }
 
+/** Paksa tema sementara tanpa menyimpannya (dipakai saat cetak → selalu terang).
+ *  Panggil dengan null untuk kembali ke tema pilihan pengguna. */
+export function previewTheme(v: boolean | null) {
+  current = v;
+  listeners.forEach((l) => l());
+}
+
 const ThemeCtx = createContext<{ isDark: boolean; toggle: () => void }>({ isDark: true, toggle: () => {} });
 export const useTheme = () => useContext(ThemeCtx);
 

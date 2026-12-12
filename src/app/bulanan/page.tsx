@@ -8,6 +8,8 @@ import { getBadge } from "@/lib/badge";
 import { hariEfektif, rp } from "@/lib/utils";
 
 import PageHeader from "@/components/PageHeader";
+import CetakButton from "@/components/CetakButton";
+import CetakMeta from "@/components/CetakMeta";
 import RingGauge from "@/components/RingGauge";
 import CountUp from "@/components/CountUp";
 
@@ -78,12 +80,13 @@ function BulananPageContent() {
   ];
   const areaStats = areaRows.map((r) => ({ area: r.area, actual: r.aktual, target: r.target, pct: r.target ? r.aktual / r.target * 100 : 0 }));
   return (
-    <div className="page-redesign page-monthly module-workspace space-y-7 py-5 sm:py-7">
+    <div className="page-redesign page-monthly module-workspace print-root space-y-7 py-5 sm:py-7">
       <PageHeader crumb="Laporan / Bulanan" title="Pencapaian Bulanan"
         sub={isLoading ? "Memuat data pencapaian…" : `Performa empat indikator utama · Diperbarui ${data?.updatedAt ? new Date(data.updatedAt).toLocaleString("id-ID") : "—"}`}>
-        <div className="seg page-segmented">{AREAS.map((a) => <button key={a} onClick={() => setArea(a)} className={`relative rounded-full px-4 py-2.5 text-sm font-semibold ${area===a ? "is-active" : ""}`}>
-          {area===a && <motion.span layoutId="area-pill" transition={{type:"spring",stiffness:400,damping:30}} className="absolute inset-0 rounded-full bg-indigo-500/30 ring-1 ring-indigo-400/50"/>}<span className="relative">{a}</span></button>)}</div>
+        <div className="no-print contents"><div className="seg page-segmented">{AREAS.map((a) => <button key={a} onClick={() => setArea(a)} className={`relative rounded-full px-4 py-2.5 text-sm font-semibold ${area===a ? "is-active" : ""}`}>
+          {area===a && <motion.span layoutId="area-pill" transition={{type:"spring",stiffness:400,damping:30}} className="absolute inset-0 rounded-full bg-indigo-500/30 ring-1 ring-indigo-400/50"/>}<span className="relative">{a}</span></button>)}</div><CetakButton /></div>
       </PageHeader>
+      <CetakMeta judul="Pencapaian Bulanan" filter={[["Area", area === "GLOBAL" ? "GLOBAL (semua area)" : area]]} />
 
       <section className="monthly-overview">
         <div className="monthly-overview-copy">

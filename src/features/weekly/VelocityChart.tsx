@@ -148,5 +148,5 @@ export default function VelocityChart({
     series,
   };
   const ref = useECharts(option, [daily, areas.join(), weekIdx.join(), isDark, k]);
-  return <div ref={ref} className="w-full" style={{ height: Math.round(520 * k) }} />;
+  return <div ref={ref} className="w-full print-chart" style={{ height: Math.round(520 * k) }} />;
 }

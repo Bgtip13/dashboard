@@ -10,6 +10,8 @@ import { rp } from "@/lib/utils";
 import VelocityChart, { PEAK_LABELS, VEL_AREAS, monthWeeks, weekDaySums } from "@/features/weekly/VelocityChart";
 import WeeklyTable from "@/features/weekly/WeeklyTable";
 import PageHeader from "@/components/PageHeader";
+import CetakButton from "@/components/CetakButton";
+import CetakMeta from "@/components/CetakMeta";
 import CountUp from "@/components/CountUp";
 import Icn from "@/components/Icn";
 
@@ -101,12 +103,19 @@ function MingguanPageContent() {
   const badge = getBadge(pcp);
 
   return (
-    <div className="page-redesign page-weekly module-workspace space-y-7 py-5 sm:py-7">
+    <div className="page-redesign page-weekly module-workspace print-root space-y-7 py-5 sm:py-7">
       <PageHeader crumb="Mingguan" title="Pencapaian Mingguan"
         sub={isLoading ? "Memuat…" : `Diperbarui ${new Date(data!.updatedAt).toLocaleString("id-ID")}`}>
-        <Pills items={AREAS} value={area} onChange={setArea} id="w-area" />
-        <Pills items={["ALL", ...weekLabels]} value={week} onChange={setWeek} id="w-week" />
+        <div className="no-print contents">
+          <Pills items={AREAS} value={area} onChange={setArea} id="w-area" />
+          <Pills items={["ALL", ...weekLabels]} value={week} onChange={setWeek} id="w-week" />
+          <CetakButton />
+        </div>
       </PageHeader>
+      <CetakMeta judul="Pencapaian Mingguan" filter={[
+        ["Area", area === "GLOBAL" ? "GLOBAL (semua area)" : area],
+        ["Minggu", week === "ALL" ? "Semua minggu" : `${week}${weekInfo ? ` · tgl ${weekInfo.from}–${weekInfo.to}` : ""}`],
+      ]} />
 
       <div className="weekly-kpi-grid">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}

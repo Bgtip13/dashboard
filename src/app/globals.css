@@ -732,3 +732,50 @@ html:not(.dark) .metric-blue { --metric-accent:#0ea5e9; } html:not(.dark) .metri
 .vel-track { display:flex; height:12px; margin:8px 0 6px; overflow:hidden; border-radius:99px; background:var(--grid-line); }
 .vel-track i { display:block; height:100%; transition:width .9s ease; }
 .vel-foot { display:flex; gap:18px; flex-wrap:wrap; font-size:.92rem; color:var(--muted); }
+
+/* =====================================================================
+   CETAK — satu halaman A4 landscape sesuai filter (lihat src/lib/print.ts)
+   .print-root = area yang dicetak · .no-print = disembunyikan · .print-only = hanya tampil saat cetak
+   ===================================================================== */
+.print-only { display: none; }
+.print-meta { align-items: center; justify-content: space-between; gap: 14px; padding: 9px 14px; border: 1px solid var(--card-border); border-radius: 12px; background: var(--card-inner); font-size: .82rem; color: var(--ink-2); }
+.print-meta-main { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.print-meta b { font-weight: 650; color: var(--ink); }
+.print-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.print-chip { padding: 2px 10px; border-radius: 99px; background: var(--card-bg); border: 1px solid var(--card-border); }
+.print-chip em { font-style: normal; color: var(--muted); margin-right: 4px; }
+
+/* Mode cetak: dipasang sebentar oleh cetakSatuHalaman(), tetap aktif selama dialog cetak terbuka */
+html.print-mode body::before {
+  content: "Menyiapkan cetak…"; position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center;
+  background: var(--app-bg); color: var(--app-fg); font: 600 1rem var(--font-mono, monospace);
+}
+html.print-mode, html.print-mode body { background: #fff !important; overflow: visible !important; }
+html.print-mode body > *:not(main):not(script) { display: none !important; }
+html.print-mode .no-print { display: none !important; }
+html.print-mode .print-only { display: flex; }
+html.print-mode .shell-main, html.print-mode .shell-main--app { padding: 0 !important; margin: 0 !important; }
+html.print-mode main > * { animation: none !important; }
+html.print-mode .print-root { width: var(--print-w, 1058px); zoom: var(--print-zoom, 1); display: flex; flex-direction: column; gap: 12px; padding: 0 !important; margin: 0; }
+html.print-mode .print-root > * { margin: 0 !important; }
+html.print-mode .print-root > header { padding-bottom: 8px; }
+html.print-mode .print-root .overflow-x-auto,
+html.print-mode .print-root .monthly-indicator-table-wrap { overflow: visible !important; }
+html.print-mode .print-root table { font-size: .8rem; }
+html.print-mode .print-root thead th, html.print-mode .print-root tbody td { padding-top: 6px !important; padding-bottom: 6px !important; }
+html.print-mode .print-root .print-chart { height: 300px !important; }
+html.print-mode .print-root .monthly-main-number { font-size: 4.2rem; }
+html.print-mode .print-root .monthly-overview-copy { padding: 22px 26px; }
+html.print-mode .print-root .gauge-card { padding-block: 12px; }
+html.print-mode .print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* Ctrl+P langsung (tanpa tombol): tetap buang sidebar/kontrol & rapikan margin */
+@media print {
+  html.print-mode body::before { display: none !important; }
+  body > *:not(main):not(script) { display: none !important; }
+  .no-print { display: none !important; }
+  .print-only { display: flex; }
+  .shell-main, .shell-main--app { padding: 0 !important; }
+  main > * { animation: none !important; }
+  .print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
