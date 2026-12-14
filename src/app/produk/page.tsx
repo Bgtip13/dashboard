@@ -129,12 +129,12 @@ function ProdukPageContent() {
   const kombinasiRiwayat = useMemo(() => {
     if (!modeSaran) return [];
     const seen = new Set<string>();
-    const out: { area: string; kategori: string; brand: string; toko: string }[] = [];
+    const out: { area: string; kategori: string; brand: string; barang: string; toko: string }[] = [];
     for (const b of bulanRiwayat(semua, labelSekarang)) for (const r of b.rows) {
-      const key = `${r.area}|${r.kategori}|${r.brand}|${r.pelanggan}`;
+      const key = `${r.area}|${r.kategori}|${r.brand}|${r.barang}|${r.pelanggan}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ area: r.area, kategori: r.kategori, brand: r.brand, toko: r.pelanggan });
+      out.push({ area: r.area, kategori: r.kategori, brand: r.brand, barang: r.barang, toko: r.pelanggan });
     }
     return out;
   }, [modeSaran, semua, labelSekarang]);
@@ -156,6 +156,7 @@ function ProdukPageContent() {
   const [area, setArea] = useState(() => (sp.get("area") ?? "").trim().toUpperCase() || "ALL");
   const [kategori, setKategori] = useState(() => (sp.get("kategori") ?? "").trim() || "ALL");
   const [brand, setBrand] = useState(() => (sp.get("brand") ?? "").trim() || "ALL");
+  const [barang, setBarang] = useState(() => (sp.get("barang") ?? "").trim() || "ALL");
   const [toko, setToko] = useState(() => (sp.get("toko") ?? "").trim() || "ALL");
   const [cari, setCari] = useState(() => sp.get("cari") ?? "");
   const [urut, setUrut] = useState<Urut>(() => {
@@ -203,13 +204,13 @@ function ProdukPageContent() {
   // hanya yang pernah diambil toko itu; pilih brand → Toko hanya yang mengambil brand itu.
   // Pilihan yang sudah tidak punya data (mis. setelah ganti bulan/tanggal atau sisa perintah asisten)
   // otomatis kembali ke "ALL".
-  const { areaEff, kategoriEff, brandEff, tokoEff, areas, kategoris, brands, tokos } = useMemo(() => {
-    type K = "area" | "kategori" | "brand" | "toko";
-    const keys: K[] = ["area", "kategori", "brand", "toko"];
+  const { areaEff, kategoriEff, brandEff, barangEff, tokoEff, areas, kategoris, brands, barangs, tokos } = useMemo(() => {
+    type K = "area" | "kategori" | "brand" | "barang" | "toko";
+    const keys: K[] = ["area", "kategori", "brand", "barang", "toko"];
     const val: Record<K, (r: ProdukRow) => string> = {
-      area: (r) => r.area, kategori: (r) => r.kategori, brand: (r) => r.brand, toko: (r) => r.pelanggan,
+      area: (r) => r.area, kategori: (r) => r.kategori, brand: (r) => r.brand, barang: (r) => r.barang, toko: (r) => r.pelanggan,
     };
-    const cur: Record<K, string> = { area, kategori, brand, toko };
+    const cur: Record<K, string> = { area, kategori, brand, barang, toko };
     const opsi = {} as Record<K, string[]>;
     const hitung = (k: K) => {
       const set = new Set<string>();
@@ -241,10 +242,10 @@ function ProdukPageContent() {
       if (!berubah) break;
     }
     return {
-      areaEff: cur.area, kategoriEff: cur.kategori, brandEff: cur.brand, tokoEff: cur.toko,
-      areas: opsi.area, kategoris: opsi.kategori, brands: opsi.brand, tokos: opsi.toko,
+      areaEff: cur.area, kategoriEff: cur.kategori, brandEff: cur.brand, barangEff: cur.barang, tokoEff: cur.toko,
+      areas: opsi.area, kategoris: opsi.kategori, brands: opsi.brand, barangs: opsi.barang, tokos: opsi.toko,
     };
-  }, [baseRows, area, kategori, brand, toko, kombinasiRiwayat]);
+  }, [baseRows, area, kategori, brand, barang, toko, kombinasiRiwayat]);
 
   // Saran produk untuk toko terpilih (bulan berjalan): item 3 bulan terakhir yang belum diambil bulan ini
   const hasilSaran = useMemo(
@@ -256,12 +257,13 @@ function ProdukPageContent() {
     (areaEff === "ALL" || r.area === areaEff) &&
     (kategoriEff === "ALL" || r.kategori === kategoriEff) &&
     (brandEff === "ALL" || r.brand === brandEff) &&
+    (barangEff === "ALL" || r.barang === barangEff) &&
     (tokoEff === "ALL" || r.pelanggan === tokoEff),
-  ), [baseRows, areaEff, kategoriEff, brandEff, tokoEff]);
+  ), [baseRows, areaEff, kategoriEff, brandEff, barangEff, tokoEff]);
 
   // Reset ke halaman pertama saat filter berubah (pola adjust-state-saat-render,
   // supaya tidak memicu render berantai lewat effect).
-  const filterKey = `${bulanEff}|${areaEff}|${kategoriEff}|${brandEff}|${tokoEff}|${cari}|${urut}|${dari}|${sampai}`;
+  const filterKey = `${bulanEff}|${areaEff}|${kategoriEff}|${brandEff}|${barangEff}|${tokoEff}|${cari}|${urut}|${dari}|${sampai}`;
   const [lastFilterKey, setLastFilterKey] = useState(filterKey);
   if (lastFilterKey !== filterKey) {
     setLastFilterKey(filterKey);
@@ -332,6 +334,7 @@ function ProdukPageContent() {
       if (areaEff !== "ALL" && r.area !== areaEff) continue;
       if (kategoriEff !== "ALL" && r.kategori !== kategoriEff) continue;
       if (brandEff !== "ALL" && r.brand !== brandEff) continue;
+      if (barangEff !== "ALL" && r.barang !== barangEff) continue;
       if (tokoEff !== "ALL" && r.pelanggan !== tokoEff) continue;
       total.set(r.barang, (total.get(r.barang) ?? 0) + r.penjualan);
       if (r.brand) br.set(r.brand, (br.get(r.brand) ?? 0) + r.penjualan);
@@ -344,7 +347,7 @@ function ProdukPageContent() {
       ...barang.map((n) => ({ value: n, label: n })),
     ];
     return { items, ada: new Set([...brands, ...barang]) };
-  }, [semua, areaEff, kategoriEff, brandEff, tokoEff]);
+  }, [semua, areaEff, kategoriEff, brandEff, barangEff, tokoEff]);
   const trenCari = trenOpsi.ada.has(trenPilih) ? trenPilih : "";
 
   // Tren per bulan (Jan–Des): memakai SEMUA tab bulan, mengikuti filter area/kategori/brand
@@ -364,6 +367,7 @@ function ProdukPageContent() {
         if (areaEff !== "ALL" && r.area !== areaEff) continue;
         if (kategoriEff !== "ALL" && r.kategori !== kategoriEff) continue;
         if (brandEff !== "ALL" && r.brand !== brandEff) continue;
+        if (barangEff !== "ALL" && r.barang !== barangEff) continue;
         if (tokoEff !== "ALL" && r.pelanggan !== tokoEff) continue;
         if (terms.length > 0) {
           const hay = `${r.barang} ${r.brand}`.toLowerCase();
@@ -393,7 +397,7 @@ function ProdukPageContent() {
     const delta = hitungDelta(values);
     const deltaDual = dual ? { penjualan: hitungDelta(valuesRp), qty: hitungDelta(valuesQty) } : null;
     return { config, jumlahBarang: cocok.size, delta, deltaDual };
-  }, [semua, areaEff, kategoriEff, brandEff, tokoEff, urut, trenCari]);
+  }, [semua, areaEff, kategoriEff, brandEff, barangEff, tokoEff, urut, trenCari]);
 
   // Tren PER HARI pada rentang tanggal terpilih (tambahan; tren bulanan di atas tidak berubah).
   // Memakai semua tab bulan, jadi rentang boleh melewati pergantian bulan. Ikut filter Area/Kategori/Brand/Toko
@@ -415,6 +419,7 @@ function ProdukPageContent() {
       if (areaEff !== "ALL" && r.area !== areaEff) continue;
       if (kategoriEff !== "ALL" && r.kategori !== kategoriEff) continue;
       if (brandEff !== "ALL" && r.brand !== brandEff) continue;
+      if (barangEff !== "ALL" && r.barang !== barangEff) continue;
       if (tokoEff !== "ALL" && r.pelanggan !== tokoEff) continue;
       if (terms.length > 0) {
         const hay = `${r.barang} ${r.brand}`.toLowerCase();
@@ -441,7 +446,7 @@ function ProdukPageContent() {
       deltaRp: delta(sum(rpH), pRp), deltaQty: delta(sum(qtyH), pQty),
       delta: delta(sum(metric === "qty" ? qtyH : rpH), metric === "qty" ? pQty : pRp),
     };
-  }, [semua, periodeAktif, dari, sampai, tglMin, tglMax, urut, trenCari, areaEff, kategoriEff, brandEff, tokoEff]);
+  }, [semua, periodeAktif, dari, sampai, tglMin, tglMax, urut, trenCari, areaEff, kategoriEff, brandEff, barangEff, tokoEff]);
 
   // Tren PER PRODUK pada rentang tanggal terpilih (tambahan). Produk teratas/terendah (ikut urutan) digambar
   // sebagai garis per hari, plus tabel ranking dengan perubahan vs periode sebelumnya yang sama panjang.
@@ -465,6 +470,7 @@ function ProdukPageContent() {
       if (areaEff !== "ALL" && r.area !== areaEff) continue;
       if (kategoriEff !== "ALL" && r.kategori !== kategoriEff) continue;
       if (brandEff !== "ALL" && r.brand !== brandEff) continue;
+      if (barangEff !== "ALL" && r.barang !== barangEff) continue;
       if (tokoEff !== "ALL" && r.pelanggan !== tokoEff) continue;
       if (terms.length > 0) {
         const hay = `${r.barang} ${r.brand}`.toLowerCase();
@@ -484,7 +490,7 @@ function ProdukPageContent() {
     };
     const tabel = urutan.slice(0, TREN_PRODUK_TABEL).map(([name, a]) => ({ name, ...a }));
     return { chart, tabel, pAda, jumlah: urutan.length, metric };
-  }, [trenHarian, semua, urut, trenCari, areaEff, kategoriEff, brandEff, tokoEff]);
+  }, [trenHarian, semua, urut, trenCari, areaEff, kategoriEff, brandEff, barangEff, tokoEff]);
 
   // Item untuk filter ber-search bar
   const itemsBulan = useMemo<SearchItem[]>(() => [
@@ -494,6 +500,7 @@ function ProdukPageContent() {
   const itemsArea = useMemo<SearchItem[]>(() => [{ value: "ALL", label: "Semua Area" }, ...areas.map((a) => ({ value: a, label: a }))], [areas]);
   const itemsKategori = useMemo<SearchItem[]>(() => [{ value: "ALL", label: "Semua Kategori" }, ...kategoris.map((k) => ({ value: k, label: k }))], [kategoris]);
   const itemsBrand = useMemo<SearchItem[]>(() => [{ value: "ALL", label: "Semua Brand" }, ...brands.map((b) => ({ value: b, label: b }))], [brands]);
+  const itemsBarang = useMemo<SearchItem[]>(() => [{ value: "ALL", label: "Semua Barang" }, ...barangs.map((b) => ({ value: b, label: b }))], [barangs]);
   const itemsToko = useMemo<SearchItem[]>(() => [{ value: "ALL", label: "Semua Toko" }, ...tokos.map((t) => ({ value: t, label: t }))], [tokos]);
 
   const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
@@ -580,6 +587,7 @@ function ProdukPageContent() {
               <div className="min-w-0 flex-1"><SearchSelect value={brandEff} onChange={setBrand} items={itemsBrand} ariaLabel="Pilih brand" placeholder="Cari brand…" /></div>
               {brandEff !== "ALL" && <BrandLogo brand={brandEff} size={30} />}
             </div>
+            <div className="w-72"><SearchSelect value={barangEff} onChange={setBarang} items={itemsBarang} ariaLabel="Pilih barang" placeholder="Cari nama barang…" /></div>
           </FilterGroup>
           <FilterGroup label="Toko">
             <div className="w-56"><SearchSelect value={tokoEff} onChange={setToko} items={itemsToko} ariaLabel="Pilih toko" placeholder="Cari nama toko…" /></div>
