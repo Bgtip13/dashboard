@@ -20,7 +20,8 @@ import SaranProduk from "@/components/SaranProduk";
 import { bulanRiwayat, hitungSaran } from "@/lib/saranProduk";
 
 const PAGE_SIZE = 25;
-const CHART_TOP = 10; // ← jumlah batang grafik
+const CHART_TOP = 10; // ← jumlah batang grafik bawaan (bisa diganti pengguna)
+const CHART_PILIHAN = [10, 20, 50];
 const TREN_PRODUK_GARIS = 5;  // ← jumlah produk (garis) pada tren per produk
 const TREN_PRODUK_TABEL = 10; // ← jumlah baris tabel ranking produk
 
@@ -103,6 +104,9 @@ function ProdukPageContent() {
     if (n.has(k)) n.delete(k); else n.add(k);
     return n;
   });
+  // Jumlah produk di grafik: teks bebas; kosong / 0 = pakai bawaan
+  const [jumlahTeks, setJumlahTeks] = useState(String(CHART_TOP));
+  const jumlahGrafik = Number(jumlahTeks) || CHART_TOP;
   const bulanList = useMemo(() => (semua?.bulan ?? []).map((b) => b.label), [semua]);
   const [bulanPilih, setBulanPilih] = useState(() => (sp.get("bulan") ?? "").trim());
 
@@ -296,7 +300,7 @@ function ProdukPageContent() {
   const totalRp = filtered.reduce((s, r) => s + r.penjualan, 0);
   const barangUnik = useMemo(() => new Set(filtered.map((r) => r.barang)).size, [filtered]);
 
-  // Data grafik: agregat per barang + brand-nya, ikut metric & arah urutan — tampilkan 10 (gauge)
+  // Data grafik: agregat per barang + brand-nya, ikut metric & arah urutan — tampilkan sebanyak jumlahGrafik
   const chartCfg: ProdukChartConfig = useMemo(() => {
     const metric: "penjualan" | "qty" | "laris" = larisAcuan ? "laris" : urut.startsWith("qty") ? "qty" : "penjualan";
     const m = new Map<string, { qty: number; penjualan: number; brand: string }>();
@@ -314,10 +318,10 @@ function ProdukPageContent() {
       };
     });
     entries.sort((a, b) => (urut.endsWith("desc") ? b.value - a.value || b.penjualan - a.penjualan : a.value - b.value));
-    const top = entries.slice(0, CHART_TOP);
+    const top = entries.slice(0, jumlahGrafik);
     // dibalik supaya peringkat 1 ada di ujung array (ProdukChart membaliknya lagi untuk tampilan)
-    return { items: [...top].reverse(), metric, acuan: larisAcuan ?? undefined };
-  }, [filtered, urut, larisAcuan, statBarang]);
+    return { items: [...top].reverse(), metric, acuan: larisAcuan ?? undefined, naik: urut.endsWith("asc") };
+  }, [filtered, urut, larisAcuan, statBarang, jumlahGrafik]);
 
   // Opsi produk/brand untuk grafik tren: dihitung dari data yang lolos filter Area/Kategori/Brand/Toko,
   // jadi daftarnya ikut berubah saat filter lain diganti. Pilihan yang tidak lagi tersedia otomatis kembali ke "total".
@@ -553,6 +557,18 @@ function ProdukPageContent() {
               </optgroup>
             </select>
           </FilterGroup>
+          <FilterGroup label="Jumlah di grafik">
+            <input type="number" inputMode="numeric" min={1} step={1} value={jumlahTeks} aria-label="Jumlah produk di grafik"
+              onChange={(e) => setJumlahTeks(e.target.value.replace(/\D/g, "").replace(/^0+/, ""))}
+              onBlur={() => setJumlahTeks(String(jumlahGrafik))}
+              className={`${selectCls} !w-24 !px-3 !text-sm tabular-nums`} />
+            {CHART_PILIHAN.map((n) => (
+              <button key={n} type="button" aria-pressed={jumlahGrafik === n} onClick={() => setJumlahTeks(String(n))}
+                className={`h-11 rounded-xl border px-3 text-sm tabular-nums transition-colors ${jumlahGrafik === n ? "border-indigo-400/50 bg-indigo-500/25 font-semibold text-indigo-200" : "border-white/10 text-slate-300 hover:bg-white/10"}`}>
+                {n}
+              </button>
+            ))}
+          </FilterGroup>
         </FilterBar>
         <FilterBar>
           <FilterGroup label="Wilayah">
@@ -639,9 +655,9 @@ function ProdukPageContent() {
         <p className="mb-2 flex items-center gap-2 lbl">
           <Icn e="📊" className="h-4 w-4" />
           {chartCfg.metric === "qty" ? "Qty" : chartCfg.metric === "laris" ? "Barang terlaris" : "Penjualan"} per barang —{" "}
-          <span className="text-indigo-300">{chartCfg.metric === "laris" ? `${CHART_TOP} teratas · paling sering di ${larisAcuan === "nota" ? "nota" : larisAcuan === "toko" ? "toko berbeda" : "hari berbeda"}` : urut.endsWith("desc") ? `${CHART_TOP} tertinggi` : `${CHART_TOP} terendah`}</span>
+          <span className="text-indigo-300">{chartCfg.metric === "laris" ? `${chartCfg.items.length} teratas · paling sering di ${larisAcuan === "nota" ? "nota" : larisAcuan === "toko" ? "toko berbeda" : "hari berbeda"}` : urut.endsWith("desc") ? `${chartCfg.items.length} tertinggi` : `${chartCfg.items.length} terendah`}</span>
         </p>
-        <ProdukChart config={chartCfg} />
+        <ProdukChart config={chartCfg} rows={filtered} />
       </div>
       )}
 
