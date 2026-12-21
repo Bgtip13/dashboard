@@ -843,3 +843,29 @@ html.print-mode .print-root .mx-details > :last-child { grid-column:1/-1; }
 html.print-mode .print-root .mx-hero { grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr); }
 html.print-mode .print-root .mx-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }
 @media print { .mx-acc-body { display:block !important; } }
+
+/* Revisi keterbacaan: permukaan terang, satu warna aksen per tema, teks lebih besar */
+.page-monthly { --mx-fill:#2563eb; max-width:1500px !important; margin-inline:auto !important; }
+html.dark .page-monthly { --mx-fill:#dcf55f; }
+.mx-hero, html.dark .mx-hero { background:var(--card-bg); color:var(--ink); }
+.mx-side { background:var(--card-inner); }
+.mx-hero .mx-label, .mx-hero dt { color:var(--ink-2); }
+.mx-side > div + div { border-color:var(--card-border); }
+.mx-pct { color:var(--ink); }
+.mx-pace { color:var(--mx-fill); font-size:1.9rem; }
+.mx-side-num { font-size:1.75rem; }
+.mx-hero .chip-lime { background:var(--card-inner); color:var(--ink); border:1px solid var(--card-border); }
+.mx-hero .mx-bar { background:var(--card-inner); border:1px solid var(--card-border); }
+.mx-hero .mx-bar i { background:var(--mx-fill); }
+.mx-label, .mx-money dt { font-size:.92rem; }
+.mx-kpis { gap:18px; }
+.mx-card { padding:24px; }
+.page-monthly h3 { font-size:1.1rem; }
+.mx-kpi-pct { font-size:.92rem; font-weight:500; color:var(--muted); }
+.mx-note { font-size:1rem; font-weight:500; }
+.mx-area { gap:24px; padding:18px 8px; grid-template-columns:8rem minmax(0,1fr) 6.5rem 15rem; }
+.mx-area .mx-bar { height:16px; }
+.mx-area p { font-size:1.05rem; }
+.mx-details { gap:12px; }
+@media (max-width:760px) { .mx-area { grid-template-columns:1fr auto; gap:8px; } }
+html.print-mode .print-root.page-monthly { max-width:none !important; }

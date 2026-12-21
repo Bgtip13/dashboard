@@ -114,7 +114,7 @@ function BulananPageContent() {
         {metrics.map((m) => <article key={m.key} className="mx-card">
           <h3>{m.key}</h3>
           <p className="mx-kpi-num">{m.display}</p>
-          <p className="mx-kpi-pct">{n1(m.value)}</p>
+          <p className="mx-kpi-pct">{m.display.endsWith("%") ? "dari target" : m.key === "Hari Efektif" ? `${n1(m.value)} berjalan` : `${n1(m.value)} dari kuota`}</p>
           <Bar pct={m.value} label={m.key} />
           <p className="mx-note">{m.note}</p>
           <p className="mx-label">{m.detail}</p>
