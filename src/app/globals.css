@@ -782,3 +782,64 @@ html.print-mode .print-root * { -webkit-print-color-adjust: exact; print-color-a
   main > * { animation: none !important; }
   .print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Pencapaian Bulanan: executive dashboard (charcoal + lime) */
+.page-monthly { --mx-fill:#9fbd12; }
+html.dark .page-monthly { --mx-fill:#dcf55f; }
+.page-monthly h2 { font-size:1.25rem; font-weight:650; margin-bottom:8px; }
+.page-monthly h3 { font-size:1rem; font-weight:600; }
+.mx-label { font-size:.8rem; color:var(--muted); }
+.mx-hero { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr); border-radius:24px; overflow:hidden; background:#1c1d22; color:#f4f5f0; border:1px solid var(--card-border); }
+.mx-hero .mx-label, .mx-hero dt { color:#b9bcc5; }
+.mx-main { padding:clamp(20px,3vw,40px); min-width:0; }
+.mx-pct { font-size:clamp(4rem,6vw,5.2rem); line-height:1; font-weight:650; letter-spacing:-.05em; color:#dcf55f; margin:8px 0 12px; font-variant-numeric:tabular-nums; }
+.mx-pct small { font-size:.4em; margin-left:4px; }
+.mx-hero .chip-lime { background:#dcf55f; color:#15161a; font-size:.9rem; padding:4px 12px; }
+.mx-bar { height:12px; border-radius:99px; overflow:hidden; background:var(--card-inner); border:1px solid var(--card-border); }
+.mx-bar i { display:block; height:100%; background:var(--mx-fill); }
+.mx-hero .mx-bar { margin-top:22px; height:16px; background:#33353d; border:0; }
+.mx-hero .mx-bar i { background:#dcf55f; }
+.mx-money { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:22px; }
+.mx-money dt { font-size:.8rem; }
+.mx-money dd { font-size:clamp(1.05rem,1.7vw,1.55rem); font-weight:650; overflow-wrap:anywhere; }
+.mx-side { display:grid; align-content:center; padding:clamp(20px,2.4vw,32px); background:#25272e; }
+.mx-side > div { padding:14px 0; }
+.mx-side > div + div { border-top:1px solid #3a3d46; }
+.mx-pace { font-size:1.6rem; font-weight:650; color:#dcf55f; }
+.mx-side-num { font-size:1.5rem; font-weight:650; }
+.mx-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+.mx-card { min-width:0; padding:20px; border-radius:18px; border:1px solid var(--card-border); background:var(--card-bg); }
+.mx-kpi-num { font-size:clamp(1.75rem,2.3vw,2.2rem); font-weight:650; margin-top:8px; overflow-wrap:anywhere; }
+.mx-kpi-pct { font-size:1rem; font-weight:600; margin-bottom:8px; }
+.mx-note { font-size:.9rem; margin-top:12px; }
+.mx-area { display:grid; grid-template-columns:7.5rem minmax(0,1fr) 6.5rem minmax(14rem,auto); align-items:center; gap:16px; padding:14px 8px; border-top:1px solid var(--card-border); }
+.mx-area.is-selected { background:var(--card-inner); box-shadow:inset 4px 0 var(--mx-fill); }
+.mx-area b { font-size:1.05rem; }
+.mx-area strong { font-size:1.6rem; text-align:right; }
+.mx-area p { font-size:.9rem; font-weight:600; text-align:right; }
+.mx-area p span { display:block; font-weight:400; color:var(--muted); }
+.mx-details { display:grid; gap:10px; }
+.mx-acc { min-width:0; border:1px solid var(--card-border); border-radius:16px; background:var(--card-bg); }
+.mx-acc > button { display:flex; width:100%; justify-content:space-between; padding:16px 20px; font-size:1rem; font-weight:600; text-align:left; }
+.mx-acc-body { display:none; padding:0 20px 18px; }
+.mx-acc.is-open .mx-acc-body { display:block; }
+.mx-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:14px; }
+.mx-facts dt { font-size:.8rem; color:var(--muted); }
+.mx-facts dd { font-size:1.05rem; font-weight:600; }
+@media (max-width:1100px) { .mx-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:760px) {
+  .mx-hero { grid-template-columns:minmax(0,1fr); }
+  .mx-money { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .mx-area { grid-template-columns:1fr auto; gap:8px; }
+  .mx-area .mx-bar { grid-column:1/-1; order:3; }
+  .mx-area p { grid-column:1/-1; order:4; text-align:left; }
+}
+@media (max-width:430px) { .mx-card { padding:12px; } }
+html.print-mode .print-root .mx-acc-body { display:block; }
+html.print-mode .print-root .mx-acc > button span { display:none; }
+html.print-mode .print-root .mx-acc > button { padding:8px 14px; }
+html.print-mode .print-root .mx-details { grid-template-columns:repeat(3,minmax(0,1fr)); }
+html.print-mode .print-root .mx-details > :last-child { grid-column:1/-1; }
+html.print-mode .print-root .mx-hero { grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr); }
+html.print-mode .print-root .mx-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media print { .mx-acc-body { display:block !important; } }

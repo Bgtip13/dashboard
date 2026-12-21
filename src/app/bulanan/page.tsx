@@ -2,7 +2,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
 import { fetchMonthly } from "@/lib/api";
 import { getBadge } from "@/lib/badge";
 import { hariEfektif, rp } from "@/lib/utils";
@@ -10,8 +9,8 @@ import { hariEfektif, rp } from "@/lib/utils";
 import PageHeader from "@/components/PageHeader";
 import CetakButton from "@/components/CetakButton";
 import CetakMeta from "@/components/CetakMeta";
-import RingGauge from "@/components/RingGauge";
 import CountUp from "@/components/CountUp";
+import { Bar, Detail, Facts } from "@/features/monthly/Executive";
 
 const AREAS = ["GLOBAL", "SOLO", "DIY", "SEMARANG", "TAB"] as const;
 
@@ -79,52 +78,79 @@ function BulananPageContent() {
     { key: "Hari Efektif", value: he.total ? he.berjalan / he.total * 100 : 0, display: `${he.berjalan}/${he.total}`, note: `${Math.max(he.total-he.berjalan,0)} hari tersisa`, tone: "amber", detail: "Hari kerja efektif, tanpa Minggu", actual: he.berjalan, target: he.total },
   ];
   const areaStats = areaRows.map((r) => ({ area: r.area, actual: r.aktual, target: r.target, pct: r.target ? r.aktual / r.target * 100 : 0 }));
+  const n1 = (v: number) => `${v.toFixed(1)}%`;
+  const sisaText = isTab ? "Tidak menggunakan kuota trip" : kejar <= 0 ? "Target penjualan tercapai" : tripSisa > 0 ? `${rp(ritmePerTrip)} / trip` : "Kuota trip habis";
+  const [sales, tripM, konM, hari] = metrics;
+
   return (
-    <div className="page-redesign page-monthly module-workspace print-root space-y-7 py-5 sm:py-7">
+    <div className="page-redesign page-monthly module-workspace print-root space-y-6 py-5 sm:py-7">
       <PageHeader crumb="Laporan / Bulanan" title="Pencapaian Bulanan"
-        sub={isLoading ? "Memuat data pencapaian…" : `Performa empat indikator utama · Diperbarui ${data?.updatedAt ? new Date(data.updatedAt).toLocaleString("id-ID") : "—"}`}>
-        <div className="no-print contents"><div className="seg page-segmented">{AREAS.map((a) => <button key={a} onClick={() => setArea(a)} className={`relative rounded-full px-4 py-2.5 text-sm font-semibold ${area===a ? "is-active" : ""}`}>
-          {area===a && <motion.span layoutId="area-pill" transition={{type:"spring",stiffness:400,damping:30}} className="absolute inset-0 rounded-full bg-indigo-500/30 ring-1 ring-indigo-400/50"/>}<span className="relative">{a}</span></button>)}</div><CetakButton /></div>
+        sub={isLoading ? "Memuat data pencapaian…" : `Diperbarui ${data?.updatedAt ? new Date(data.updatedAt).toLocaleString("id-ID") : "—"}`}>
+        <div className="no-print contents"><div className="seg page-segmented">{AREAS.map((a) => <button key={a} onClick={() => setArea(a)} aria-pressed={area === a} className={`rounded-full px-4 py-2.5 ${area === a ? "is-active" : ""}`}>{a}</button>)}</div><CetakButton /></div>
       </PageHeader>
       <CetakMeta judul="Pencapaian Bulanan" filter={[["Area", area === "GLOBAL" ? "GLOBAL (semua area)" : area]]} />
 
-      <section className="monthly-overview">
-        <div className="monthly-overview-copy">
-          <div className="lbl">RINGKASAN KINERJA · {area === "GLOBAL" ? "SELURUH AREA" : area}</div>
-          <div className="monthly-main-number"><CountUp value={pcp} format={(v)=>v.toFixed(1)} /> <span>%</span></div>
-          <div className="monthly-status"><span className="chip-lime">{badge.emoji} {badge.label}</span><span>realisasi terhadap target penjualan</span></div>
-          <div className="monthly-progress-track"><motion.div initial={{width:0}} animate={{width:`${Math.min(pcp,100)}%`}} transition={{duration:1,ease:"easeOut"}} /></div>
-          <div className="monthly-total-row"><div><span>Aktual</span><b>{rp(act)}</b></div><div><span>Target</span><b>{rp(tgt)}</b></div><div><span>Kekurangan</span><b>{rp(kejar)}</b></div></div>
+      <section className="mx-hero">
+        <div className="mx-main">
+          <p className="mx-label">Pencapaian PCP, {area === "GLOBAL" ? "seluruh area" : area}</p>
+          <div className="mx-pct"><CountUp value={pcp} format={(v) => v.toFixed(1)} /><small>%</small></div>
+          <span className="chip-lime">{badge.emoji} {badge.label}</span>
+          <Bar pct={pcp} label="Progres penjualan" />
+          <dl className="mx-money">
+            <div><dt>Aktual</dt><dd>{rp(act)}</dd></div>
+            <div><dt>Target</dt><dd>{rp(tgt)}</dd></div>
+            <div><dt>Kekurangan</dt><dd>{rp(kejar)}</dd></div>
+          </dl>
         </div>
-        <div className="monthly-overview-side">
-          <div className="lbl">ARAH PENCAPAIAN</div>
-          <div className="monthly-callout"><span className="monthly-callout-icon">↗</span><div><b>{isTab ? "Tidak menggunakan kuota trip" : kejar <= 0 ? "Target penjualan tercapai" : tripSisa > 0 ? `${rp(ritmePerTrip)} / trip` : "Kuota trip habis"}</b><p>{isTab ? "Area TAB menggunakan mekanisme cabang & self-pickup." : "Ritme penjualan yang dibutuhkan dihitung dari sisa target dibagi sisa kuota trip."}</p></div></div>
-          <div className="monthly-mini-grid"><div><span>Trip berjalan</span><b>{trip.jalan}<small> / {trip.total}</small></b></div><div><span>Toko aktif</span><b>{kon.aktif}<small> / {kon.potensi}</small></b></div></div>
-        </div>
+        <aside className="mx-side">
+          <div><p className="mx-label">Kebutuhan per sisa trip</p><p className="mx-pace">{sisaText}</p>
+            <p className="mx-label">{isTab ? "Area TAB memakai mekanisme cabang & self-pickup." : "Sisa target dibagi sisa kuota trip."}</p></div>
+          <div><p className="mx-label">Trip</p><p className="mx-side-num">{isTab ? "∞" : `${trip.jalan} / ${trip.total}`}</p><p className="mx-label">{tripM.note}</p></div>
+          <div><p className="mx-label">Kontribusi toko</p><p className="mx-side-num">{kon.aktif} / {kon.potensi}</p><p className="mx-label">{konM.detail}</p></div>
+        </aside>
       </section>
 
-      <section className="space-y-4">
-        <div className="section-heading"><div><div className="lbl">FOUR PERFORMANCE DRIVERS</div><h2>Empat indikator utama</h2><p>Ringkasan posisi setiap indikator dalam satu tampilan.</p></div><span className="section-index">01 / 02</span></div>
-        <div className="gauge-grid">{metrics.map((m,i)=><motion.article key={m.key} initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{delay:i*.06}} className={`gauge-card metric-${m.tone}`}>
-          <span className="lbl">0{i+1} · {m.key}</span>
-          <RingGauge pct={m.value} size={150} stroke={13} color="var(--metric-accent, var(--lime-deep))">
-            <div><div className="gauge-val">{m.display}</div><div className="gauge-pct">{m.value.toFixed(1)}%</div></div>
-          </RingGauge>
-          <p className="metric-note">{m.note}</p>
-          <p className="gauge-detail">{m.detail}</p>
-        </motion.article>)}</div>
+      <section className="mx-kpis" aria-label="Empat indikator utama">
+        {metrics.map((m) => <article key={m.key} className="mx-card">
+          <h3>{m.key}</h3>
+          <p className="mx-kpi-num">{m.display}</p>
+          <p className="mx-kpi-pct">{n1(m.value)}</p>
+          <Bar pct={m.value} label={m.key} />
+          <p className="mx-note">{m.note}</p>
+          <p className="mx-label">{m.detail}</p>
+        </article>)}
       </section>
 
-      <section className="space-y-4">
-        <div className="section-heading"><div><div className="lbl">AREA PERFORMANCE</div><h2>Perbandingan antar area</h2><p>Kontribusi penjualan masing-masing area terhadap targetnya.</p></div><span className="section-index">02 / 02</span></div>
-        <div className="gauge-grid gauge-grid-area">{areaStats.map((a)=> <article className="gauge-card" key={a.area}>
-          <b className="lbl">{a.area}</b>
-          <RingGauge pct={a.pct} size={120} stroke={11}><div className="gauge-val">{a.pct.toFixed(1)}%</div></RingGauge>
-          <p className="metric-note">{rp(a.actual)}</p><p className="gauge-detail">Target {rp(a.target)}</p>
-        </article>)}</div>
-        <div className="monthly-indicator-table-wrap"><table className="monthly-indicator-table"><thead><tr><th>Area</th><th>Penjualan</th><th>Trip</th><th>Kontribusi</th><th>Hari efektif</th></tr></thead><tbody>{areaRows.map((r)=>{const sales=r.target?r.aktual/r.target*100:0;const trips=r.tripKuota?r.trip/r.tripKuota*100:0;const contrib=r.potensi?r.taTotal/r.potensi*100:0;return <tr key={r.area}><td><b>{r.area}</b></td><td><strong>{sales.toFixed(1)}%</strong><small>{rp(r.aktual)} / {rp(r.target)}</small></td><td><strong>{area==="TAB"?"∞":`${r.trip}/${r.tripKuota}`}</strong><small>{area==="TAB"?"Cabang & self-pickup":`${trips.toFixed(1)}% kuota trip`}</small></td><td><strong>{contrib.toFixed(1)}%</strong><small>{r.taTotal} aktif / {r.potensi} potensi</small></td><td><strong>{he.berjalan}/{he.total}</strong><small>{r.noo} NOO · {r.reaktif} reaktif</small></td></tr>})}</tbody></table></div>
+      <section className="mx-card">
+        <h2>Performa area</h2>
+        {areaStats.map((a) => <div key={a.area} className={`mx-area ${area === a.area ? "is-selected" : ""}`}>
+          <b>{a.area}</b>
+          <Bar pct={a.pct} label={`PCP ${a.area}`} />
+          <strong>{n1(a.pct)}</strong>
+          <p>{rp(a.actual)} <span>dari {rp(a.target)}</span></p>
+        </div>)}
       </section>
-      
+
+      <section className="mx-details">
+        <Detail title="Detail penjualan">
+          <Facts items={[["PCP", sales.display], ["Aktual", rp(act)], ["Target", rp(tgt)], ["Kekurangan", rp(kejar)], ["Status", `${badge.emoji} ${badge.label}`]]} />
+        </Detail>
+        <Detail title="Detail trip">
+          <Facts items={[["Trip berjalan", String(trip.jalan)], ["Kuota trip", isTab ? "∞" : String(trip.total)], ["Sisa kuota", isTab ? "∞" : String(tripSisa)], ["Pemakaian kuota", n1(tripM.value)], ["Kebutuhan per trip", sisaText], ["Hari efektif", `${hari.display} (${hari.note})`]]} />
+        </Detail>
+        <Detail title="Detail kontribusi toko">
+          <Facts items={[["Kontribusi", konM.display], ["Toko aktif", String(kon.aktif)], ["Potensi toko", String(kon.potensi)], ["NOO", String(kon.noo)], ["Toko reaktif", String(kon.reaktif)]]} />
+        </Detail>
+        <Detail title="Detail perbandingan seluruh area">
+          <div className="monthly-indicator-table-wrap"><table className="monthly-indicator-table"><thead><tr><th>Area</th><th>Penjualan</th><th>Trip</th><th>Kontribusi</th><th>Hari efektif</th></tr></thead><tbody>{areaRows.map((r) => {
+            const s = r.target ? r.aktual / r.target * 100 : 0;
+            const t = r.tripKuota ? r.trip / r.tripKuota * 100 : 0;
+            const c = r.potensi ? r.taTotal / r.potensi * 100 : 0;
+            const tab = r.area === "TAB";
+            return <tr key={r.area}><td>{r.area}</td><td><strong>{n1(s)}</strong><small>{rp(r.aktual)} / {rp(r.target)}</small></td><td><strong>{tab ? "∞" : `${r.trip}/${r.tripKuota}`}</strong><small>{tab ? "Cabang & self-pickup" : `${n1(t)} kuota trip`}</small></td><td><strong>{n1(c)}</strong><small>{r.taTotal} aktif / {r.potensi} potensi</small></td><td><strong>{he.berjalan}/{he.total}</strong><small>{r.noo} NOO · {r.reaktif} reaktif</small></td></tr>;
+          })}</tbody></table></div>
+        </Detail>
+      </section>
     </div>
   );
 }
