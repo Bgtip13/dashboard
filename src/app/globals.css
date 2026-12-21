@@ -845,7 +845,7 @@ html.print-mode .print-root .mx-kpis { grid-template-columns:repeat(4,minmax(0,1
 @media print { .mx-acc-body { display:block !important; } }
 
 /* Revisi keterbacaan: permukaan terang, satu warna aksen per tema, teks lebih besar */
-.page-monthly { --mx-fill:#2563eb; max-width:1500px !important; margin-inline:auto !important; }
+.page-monthly { --mx-fill:#2563eb; width:100%; }
 html.dark .page-monthly { --mx-fill:#dcf55f; }
 .mx-hero, html.dark .mx-hero { background:var(--card-bg); color:var(--ink); }
 .mx-side { background:var(--card-inner); }
@@ -868,4 +868,6 @@ html.dark .page-monthly { --mx-fill:#dcf55f; }
 .mx-area p { font-size:1.05rem; }
 .mx-details { gap:12px; }
 @media (max-width:760px) { .mx-area { grid-template-columns:1fr auto; gap:8px; } }
-html.print-mode .print-root.page-monthly { max-width:none !important; }
+/* Nominal tidak boleh patah di tengah angka: kolom turun ke bawah bila sempit */
+.mx-money { grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); }
+.mx-money dd { overflow-wrap:normal; white-space:nowrap; }
