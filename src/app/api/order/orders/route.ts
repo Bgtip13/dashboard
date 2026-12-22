@@ -1,7 +1,7 @@
 import { toSales } from "@/lib/order/compute";
 import { lostSales, priceAt } from "@/lib/order/engine";
 import { loadAll, persist } from "@/lib/order/persist";
-import { all, convert, db, handle, ok } from "@/lib/order/server";
+import { all, convert, db, handle, ok, salesFor } from "@/lib/order/server";
 
 /** Rekonsiliasi dihitung saat dibaca: selalu konsisten, tanpa alokasi ganda. */
 export const GET = () => handle(async () => {
@@ -15,7 +15,7 @@ export const POST = (req: Request) => handle(async (user) => {
   const items: { productId: string; rawName: string; qty: number; unit: string | null }[] = b.items ?? [];
   if (!b.customerId || !/^\d{4}-\d{2}-\d{2}$/.test(b.orderDate) || !b.rawMessage || !items.length || items.some((i) => !i.productId || !(i.qty > 0)))
     throw new Error("Toko, tanggal, pesan, dan item (produk + kuantitas) wajib diisi.");
-  const [products, convs, salesRows] = await Promise.all([all("products"), all("product_unit_conversions"), all("sales_source_rows")]);
+  const [products, convs, salesRows] = await Promise.all([all("products"), all("product_unit_conversions"), salesFor([{ id: "baru", customer_id: b.customerId }], items.map((i) => ({ order_id: "baru", product_id: i.productId })))]);
   const { base, sales } = toSales(products, convs, salesRows);
   const order = ok(await db().from("orders").insert({ customer_id: b.customerId, order_date: b.orderDate, raw_message: b.rawMessage, notes: b.notes ?? null, created_by: user }).select().single());
   const res = await db().from("order_items").insert(items.map((i) => {

@@ -38,3 +38,37 @@ export async function all<T = Record<string, any>>(table: string): Promise<T[]> 
   }
 }
 
+
+/** Baca tabel besar per 1000 baris berdasarkan id (tanpa offset yang makin lambat). */
+export async function scan(table: string, columns = "*", where: Record<string, string[]> = {}) {
+  const out: Record<string, any>[] = [];
+  let last = "00000000-0000-0000-0000-000000000000";
+  for (;;) {
+    let q = db().from(table).select(columns).gt("id", last);
+    for (const [col, values] of Object.entries(where)) q = q.in(col, values);
+    const page = ok(await q.order("id").limit(1000)) as unknown as Record<string, any>[];
+    out.push(...page);
+    if (page.length < 1000) return out;
+    last = page[page.length - 1].id;
+  }
+}
+
+/** Hanya penjualan toko + produk yang ada di order, bukan seluruh riwayat. */
+export async function salesFor(orders: Record<string, any>[], items: Record<string, any>[]) {
+  const customerOf = new Map(orders.map((o) => [o.id, o.customer_id]));
+  const want = new Map<string, Set<string>>();
+  for (const i of items) {
+    const c = customerOf.get(i.order_id);
+    if (c && i.product_id) want.set(c, (want.get(c) ?? new Set()).add(i.product_id));
+  }
+  const list = [...want], out: Record<string, any>[] = [];
+  for (let i = 0; i < list.length; i += 5) {
+    const part = await Promise.all(list.slice(i, i + 5).map(async ([c, ids]) => {
+      const products = [...ids], rows: Record<string, any>[] = [];
+      for (let j = 0; j < products.length; j += 100) rows.push(...(await scan("sales_source_rows", "*", { customer_id: [c], product_id: products.slice(j, j + 100) })));
+      return rows;
+    }));
+    out.push(...part.flat());
+  }
+  return out;
+}

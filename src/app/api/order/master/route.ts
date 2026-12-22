@@ -1,6 +1,6 @@
 import { matchName, norm, parseMessage, UNIT_LIST } from "@/lib/order/engine";
 import { persist } from "@/lib/order/persist";
-import { all, db, handle, ok, rowUnit } from "@/lib/order/server";
+import { all, db, handle, ok } from "@/lib/order/server";
 
 /** action: parse | alias | unit */
 export const POST = (req: Request) => handle(async (user, admin) => {
@@ -52,11 +52,13 @@ export const POST = (req: Request) => handle(async (user, admin) => {
   return { id };
 });
 
-/** Antrean baris penjualan yang satuannya belum diketahui. */
+/** 100 transaksi terbaru yang satuannya belum diketahui (disaring di database). */
 export const GET = () => handle(async () => {
-  const [products, rows] = await Promise.all([all("products"), all("sales_source_rows")]);
-  const byId = new Map(products.map((p) => [p.id, p]));
-  return rows.filter((r) => r.active && r.product_id && !rowUnit(r, byId.get(r.product_id))).map((r) => ({
+  const rows = ok(await db().from("sales_source_rows").select("*, products!inner(base_unit, mixed_unit)")
+    .eq("active", true).is("original_unit", null).is("confirmed_unit", null)
+    .or("base_unit.is.null,mixed_unit.eq.true", { referencedTable: "products" })
+    .order("transaction_date", { ascending: false, nullsFirst: false }).limit(100));
+  return rows.map((r) => ({
     rowId: r.id, productId: r.product_id, date: r.transaction_date, customer: r.customer_name_raw, product: r.product_name_raw,
     qty: Number(r.quantity), amount: Number(r.sales_amount),
     // bantuan untuk admin: nilai per 1 kuantitas, bukan penentu satuan

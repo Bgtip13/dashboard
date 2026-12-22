@@ -130,7 +130,7 @@ export default function OrderPage() {
       {data && tab === 7 && (
         <section className="card space-y-4 p-4">
           <h2 className="font-medium">Data Quality</h2>
-          <Table head={["Masalah", "Jumlah"]} rows={[["Baris penjualan tanpa satuan", data.queue.length], ["Baris tanpa tanggal valid", data.badDates],
+          <Table head={["Masalah", "Jumlah"]} rows={[["Baris tanpa satuan (maks. 100)", data.queue.length], ["Baris tanpa tanggal valid", data.badDates],
             ...["UNIT_REVIEW", "PRODUCT_REVIEW", "CUSTOMER_REVIEW"].map((s) => ["Item " + s, data.items.filter((i: any) => i.status === s).length]),
             ["Item tanpa harga", data.items.filter((i: any) => i.price == null).length]]} />
           <Table head={["Jenis", "Dari", "Ke", "Status", ""]} rows={([
@@ -143,7 +143,7 @@ export default function OrderPage() {
       )}
       {data && tab === 3 && (
         <section className="card p-4">
-          <p className="mb-3 text-sm text-slate-400">{data.queue.length} baris menunggu (maks. 100 ditampilkan). Satuan dasar diisi sekali per produk; isi “1 satuan ini = … satuan dasar” bila berbeda.</p>
+          <p className="mb-3 text-sm text-slate-400">Menampilkan {data.queue.length} transaksi terbaru yang menunggu (maks. 100). Satuan dasar diisi sekali per produk; isi “1 satuan ini = … satuan dasar” bila berbeda.</p>
           <Table head={["Tanggal", "Toko", "Produk", "Qty", "Nilai per qty", "Satuan baris", "Satuan dasar", "Konversi"]} rows={data.queue.slice(0, 100).map((q: any) => {
             const base = data.products.find((p: any) => p.id === q.productId)?.base_unit ?? "";
             return [q.date, q.customer, q.product, q.qty, q.perQty == null ? "-" : rp(q.perQty),

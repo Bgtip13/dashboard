@@ -1,8 +1,9 @@
 import { compute } from "./compute";
-import { all, db, ok } from "./server";
+import { all, db, ok, salesFor } from "./server";
 
 export async function loadAll() {
-  const [products, convs, salesRows, orders, items] = await Promise.all(["products", "product_unit_conversions", "sales_source_rows", "orders", "order_items"].map((t) => all(t)));
+  const [products, convs, orders, items] = await Promise.all(["products", "product_unit_conversions", "orders", "order_items"].map((t) => all(t)));
+  const salesRows = await salesFor(orders, items);
   return { products, convs, salesRows, orders, items, ...compute(products, convs, salesRows, orders, items) };
 }
 
