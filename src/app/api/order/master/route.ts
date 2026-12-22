@@ -53,7 +53,8 @@ export const POST = (req: Request) => handle(async (user, admin) => {
     entity = "products"; id = "bulk"; old = { jumlah: done.length };
   } else throw new Error("Aksi tidak dikenal.");
   ok(await db().from("audit_logs").insert({ entity_type: entity, entity_id: id, action: b.action, old_value: old, new_value: b, user_id: user }).select("id"));
-  if (admin) await persist(user);
+  // alias tidak mengubah alokasi, jadi tidak perlu hitung ulang
+  if (admin && !["alias", "customerAlias"].includes(b.action)) await persist(user);
   return { id };
 });
 
