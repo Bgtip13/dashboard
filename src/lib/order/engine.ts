@@ -11,13 +11,13 @@ const same = (a: { customerId: string; productId: string }, b: typeof a) =>
 
 /* ---------- parser WhatsApp ---------- */
 const UNIT = "(pcs|pc|can|kaleng|pouch|sachet|sak|zak|karton|ctn|dus|box)";
-const UNITS: Record<string, string> = { pc: "PCS", zak: "SAK", ctn: "KARTON", kaleng: "CAN" };
+const UNITS: Record<string, string> = { pc: "PCS", zak: "SAK", ctn: "KARTON", crt: "KARTON", ktn: "KARTON", carton: "KARTON", kaleng: "CAN", klg: "CAN", pch: "POUCH", pak: "PACK", pck: "PACK" };
 export const UNIT_LIST = ["PCS", "CAN", "POUCH", "SACHET", "SAK", "KARTON", "DUS", "BOX"];
 export const toUnit = (u?: string | null) => {
   const x = u?.trim().toLowerCase();
   if (!x) return null;
-  const v = UNITS[x] ?? x.toUpperCase();
-  return UNIT_LIST.includes(v) ? v : null;
+  // satuan lain tetap dipakai apa adanya: hanya cocok bila penulisannya sama
+  return UNITS[x.replace(/\.$/, "")] ?? x.replace(/\.$/, "").toUpperCase();
 };
 export function parseMessage(text: string) {
   return text.replace(/^\s*order\b[^:\n]*:?/i, "").split(/[;\n]+|,(?!\d)/)
