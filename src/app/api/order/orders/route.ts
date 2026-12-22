@@ -22,7 +22,8 @@ export const GET = (req: Request) => handle(async () => {
     const all_ = await loadAll();
     return {
       orders: all_.orders, itemOrder: Object.fromEntries(all_.items.map((i) => [i.id, i.order_id])),
-      items: all_.results.filter((i) => i.pending > 0 && i.status !== "CANCELLED"),
+      // semua item aktif dikirim agar nominal terpenuhi per order bisa dihitung
+      items: all_.results.filter((i) => i.status !== "CANCELLED"),
     };
   }
   const id = new URL(req.url).searchParams.get("id") ?? "";
