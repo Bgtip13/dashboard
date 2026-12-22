@@ -2,7 +2,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- data API order */
 import { useState } from "react";
 import { UNIT_LIST } from "@/lib/order/engine";
-import { FilterSelect } from "@/components/FilterBar";
 import { Pick } from "./Pick";
 
 export const STATUS: Record<string, [string, string]> = {
@@ -15,10 +14,9 @@ const rp = (n: number) => "Rp" + Math.round(n).toLocaleString("id-ID");
 
 export function OrderList({ items, data, send }: { items: any[]; data: any; send: (url: string, body: unknown) => void }) {
   const [draft, setDraft] = useState<any>(null);
+  const [buka, setBuka] = useState("");
   const [page, setPage] = useState(0);
-  const [urut, setUrut] = useState("baru");
-  const total = (g: any[], k: string) => g.reduce((n, i) => n + (i[k] ?? 0), 0);
-  const groups = [...new Set(items.map((i) => i.o.id))].map((id) => items.filter((i) => i.o.id === id)).sort((a, b) => urut === "toko" ? a[0].toko.localeCompare(b[0].toko) : urut === "lost" ? total(b, "lost") - total(a, "lost") : urut === "lama" ? a[0].o.order_date.localeCompare(b[0].o.order_date) : b[0].o.order_date.localeCompare(a[0].o.order_date));
+  const groups = [...new Set(items.map((i) => i.o.id))].map((id) => items.filter((i) => i.o.id === id)).sort((a, b) => b[0].o.order_date.localeCompare(a[0].o.order_date));
   const pages = Math.max(1, Math.ceil(groups.length / 10)), now = Math.min(page, pages - 1);
   const edit = (n: number, patch: object) => setDraft({ ...draft, items: draft.items.map((x: any, i: number) => (i === n ? { ...x, ...patch } : x)) });
   const open = (o: any) => setDraft({ orderId: o.id, orderDate: o.order_date, notes: o.notes ?? "", items: data.rawItems.filter((r: any) => r.order_id === o.id).map((r: any) => ({ id: r.id, productId: r.product_id, qty: Number(r.ordered_qty), unit: r.original_unit })) });
@@ -26,16 +24,17 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
   if (!groups.length) return <p className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-6 text-center text-sm text-slate-400">Tidak ada order yang cocok.</p>;
   return (
     <div className="space-y-4">
-      <FilterSelect value={urut} onChange={(v) => { setUrut(v); setPage(0); }} title="Urutkan">
-        <option value="baru">Tanggal terbaru</option><option value="lama">Tanggal terlama</option><option value="toko">Nama toko A–Z</option><option value="lost">Lost Sales tertinggi</option>
-      </FilterSelect>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="space-y-3">
       {groups.slice(now * 10, now * 10 + 10).map((g) => {
         const o = g[0].o;
         return (
           <article key={o.id} className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] space-y-3 p-5">
-            <div><p className="font-medium">{g[0].toko}</p><p className="text-xs text-slate-400">{o.order_number} · {o.order_date}{o.notes ? ` · ${o.notes}` : ""}</p></div>
-            {draft?.orderId === o.id ? (
+            <button className="block w-full text-left" aria-expanded={buka === o.id} onClick={() => setBuka(buka === o.id ? "" : o.id)}>
+              <span className="flex justify-between gap-2"><span className="font-medium">{g[0].toko}</span><span>{buka === o.id ? "▴" : "▾"}</span></span>
+              <span className="block text-xs text-slate-400">{o.order_date} · {o.order_number}</span>
+              <span className="block text-sm">{o.status === "CANCELLED" ? "Dibatalkan" : `${g.filter((i) => i.status === "FULFILLED").length} dari ${g.length} produk terpenuhi`}</span>
+            </button>
+            {buka !== o.id ? null : draft?.orderId === o.id ? (
               <div className="space-y-2">
                 <input type="date" className={field} value={draft.orderDate} onChange={(e) => setDraft({ ...draft, orderDate: e.target.value })} />{" "}
                 <input className={field} placeholder="Catatan" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
