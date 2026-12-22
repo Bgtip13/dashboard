@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any -- data API order */
 import { useState } from "react";
+import BrandLogo from "@/components/BrandLogo";
 import { DateInput, tgl } from "./DateInput";
 import { Pick } from "./Pick";
 
@@ -55,7 +56,7 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
               <>
                 {g.map((i) => (
                   <div key={i.id} className="border-t border-white/10 pt-2 text-sm">
-                    <div className="flex justify-between gap-2"><span>{i.produk}</span><span className={`h-fit whitespace-nowrap rounded-full px-2 text-xs ${STATUS[i.status]?.[1]}`}>{STATUS[i.status]?.[0] ?? i.status}</span></div>
+                    <div className="flex justify-between gap-2"><span className="flex items-center gap-2"><BrandLogo brand={data.products.find((p: any) => p.id === i.productId)?.brand ?? ""} size={24} />{i.produk}</span><span className={`h-fit whitespace-nowrap rounded-full px-2 text-xs ${STATUS[i.status]?.[1]}`}>{STATUS[i.status]?.[0] ?? i.status}</span></div>
                     <p className="text-xs text-slate-400">Order {i.qty} · Terkirim {i.fulfilled} · Sisa {i.pending} · {i.price == null ? "harga belum ada" : rp(i.price)}{i.lost ? ` · potensi ${rp(i.lost)}` : ""}</p>
                     {i.reason && <p className="mt-1 text-xs text-amber-600">⚠ {i.reason}</p>}
                     {data.allocations.some((a: any) => a.itemId === i.id) && <p className="text-xs text-slate-400">Realisasi: {data.allocations.filter((a: any) => a.itemId === i.id).map((a: any) => `${tgl(a.date)} (${a.qty})`).join(", ")}</p>}
