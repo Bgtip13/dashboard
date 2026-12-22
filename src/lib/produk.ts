@@ -159,7 +159,7 @@ function toRows(csv: string, label: string): ProdukRow[] {
       tanggal: parseTanggal(at(r, cTgl)),
       qty: parseNum(at(r, cQty)),
       penjualan: parseNum(at(r, cPj)),
-      satuan: teks(at(r, idx(["SATUAN", "UNIT"], -1))),
+      satuan: teks(at(r, idx(["SATUAN", "UNIT", "SAT", "UOM"], -1))),
     }));
 }
 
