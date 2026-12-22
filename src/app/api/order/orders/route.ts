@@ -1,6 +1,7 @@
+import { after } from "next/server";
 import { compute, toSales } from "@/lib/order/compute";
 import { priceAt, type Item, type Sale } from "@/lib/order/engine";
-import { persist } from "@/lib/order/persist";
+import { loadAll, persist } from "@/lib/order/persist";
 import { all, convert, db, handle, ok, salesFor, scan } from "@/lib/order/server";
 
 /** Rekonsiliasi dihitung saat dibaca: selalu konsisten, tanpa alokasi ganda. */
@@ -17,6 +18,13 @@ function reason(i: Item & { pending: number; status: string }, sales: Sale[]) {
 
 /** Hanya order toko yang dicari, supaya tetap ringan walau datanya banyak. */
 export const GET = (req: Request) => handle(async () => {
+  if (new URL(req.url).searchParams.has("pending")) {
+    const all_ = await loadAll();
+    return {
+      orders: all_.orders, itemOrder: Object.fromEntries(all_.items.map((i) => [i.id, i.order_id])),
+      items: all_.results.filter((i) => i.pending > 0 && i.status !== "CANCELLED"),
+    };
+  }
   const id = new URL(req.url).searchParams.get("id") ?? "";
   const orders = id ? ok(await db().from("orders").select("*").eq("customer_id", id).order("order_date", { ascending: false }).limit(200)) : [];
   const rows = orders.length ? await scan("order_items", "*", { order_id: orders.map((o) => o.id) }) : [];
@@ -39,6 +47,6 @@ export const POST = (req: Request) => handle(async (user) => {
     return { order_id: order.id, product_id: i.productId, raw_product_name: i.rawName, ordered_qty: i.qty, original_unit: i.unit, base_unit: c?.unit ?? null, normalized_qty: c?.qty ?? null, conversion_factor_snapshot: c?.factor ?? null, unit_price_snapshot: p?.price ?? null, price_effective_date: p?.date ?? null, price_source_id: p?.sources[0]?.id ?? null, price_status: p?.status ?? "UNIT_REVIEW", price_snapshot_at: p?.price != null ? new Date().toISOString() : null };
   }));
   if (res.error) { await db().from("orders").delete().eq("id", order.id); throw new Error(res.error.message); }
-  await persist(user);
+  after(() => persist(user).catch((e) => console.error("Hitung ulang gagal", e)));
   return order;
 });
