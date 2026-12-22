@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any -- data API order */
 import { useState } from "react";
+import { DateInput, tgl } from "./DateInput";
 import { Pick } from "./Pick";
 
 export const STATUS: Record<string, [string, string]> = {
@@ -29,13 +30,13 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
         return (
           <article key={o.id} className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] space-y-3 p-5">
             <button className="block w-full text-left" aria-expanded={buka === o.id} onClick={() => setBuka(buka === o.id ? "" : o.id)}>
-              <span className="flex justify-between gap-2"><span className="font-medium">Order {o.order_date}</span><span>{buka === o.id ? "▴" : "▾"}</span></span>
+              <span className="flex justify-between gap-2"><span className="font-medium">Order {tgl(o.order_date)}</span><span>{buka === o.id ? "▴" : "▾"}</span></span>
               <span className="block text-xs text-slate-400">{o.order_number}</span>
               <span className="block text-sm">{o.status === "CANCELLED" ? "Dibatalkan" : `${g.filter((i) => i.status === "FULFILLED").length} dari ${g.length} produk terpenuhi`}</span>
             </button>
             {buka !== o.id ? null : draft?.orderId === o.id ? (
               <div className="space-y-2">
-                <input type="date" className={field} value={draft.orderDate} onChange={(e) => setDraft({ ...draft, orderDate: e.target.value })} />{" "}
+                <DateInput value={draft.orderDate} onChange={(orderDate) => setDraft((d: any) => ({ ...d, orderDate }))} />{" "}
                 <input className={field} placeholder="Catatan" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
                 {draft.items.map((l: any, n: number) => (
                   <div key={l.id ?? n} className="flex flex-wrap gap-2">
@@ -57,7 +58,7 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
                     <div className="flex justify-between gap-2"><span>{i.produk}</span><span className={`h-fit whitespace-nowrap rounded-full px-2 text-xs ${STATUS[i.status]?.[1]}`}>{STATUS[i.status]?.[0] ?? i.status}</span></div>
                     <p className="text-xs text-slate-400">Order {i.qty} · Terkirim {i.fulfilled} · Sisa {i.pending} · {i.price == null ? "harga belum ada" : rp(i.price)}{i.lost ? ` · potensi ${rp(i.lost)}` : ""}</p>
                     {i.reason && <p className="mt-1 text-xs text-amber-600">⚠ {i.reason}</p>}
-                    {data.allocations.some((a: any) => a.itemId === i.id) && <p className="text-xs text-slate-400">Realisasi: {data.allocations.filter((a: any) => a.itemId === i.id).map((a: any) => `${a.date} (${a.qty})`).join(", ")}</p>}
+                    {data.allocations.some((a: any) => a.itemId === i.id) && <p className="text-xs text-slate-400">Realisasi: {data.allocations.filter((a: any) => a.itemId === i.id).map((a: any) => `${tgl(a.date)} (${a.qty})`).join(", ")}</p>}
                   </div>
                 ))}
                 <div className="flex flex-wrap gap-2">

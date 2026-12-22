@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
 import PageHeader from "@/components/PageHeader";
 import { norm } from "@/lib/order/engine";
+import { DateInput } from "./DateInput";
 import { OrderList } from "./OrderList";
 import { Pick } from "./Pick";
 
@@ -16,13 +17,19 @@ const api = async (url: string, body?: unknown) => {
 const field = "h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm outline-none [&>option]:bg-slate-900";
 const card = "space-y-3 rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-5";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-const jam = (t?: string) => (t ? new Date(t).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "short", timeStyle: "short" }) : "belum pernah");
+const jam = (t?: string) => (t ? new Date(t).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "belum pernah");
 
 export default function OrderPage() {
   const [tab, setTab] = useState("input");
   const [lists, setLists] = useState<any>(null);
   const [msg, setMsg] = useState("Memuat…");
   const [sync, setSync] = useState("");
+  const [toast, setToast] = useState<{ text: string; gagal?: boolean } | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.gagal ? 8000 : 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
   const [cari, setCari] = useState("");
   const [toko, setToko] = useState("");
   const [hasil, setHasil] = useState<any>(null);
@@ -34,13 +41,14 @@ export default function OrderPage() {
     const last = (await api("sync")).last as string | undefined;
     if (!paksa && last && Date.now() - Date.parse(last) < 15 * 60_000) return setSync(`Data penjualan: ${jam(last)}`);
     setSync("Mengambil penjualan terbaru dari spreadsheet…");
-    await api("sync", {});
+    const log = await api("sync", {});
+    setToast({ text: `Sinkronisasi selesai: ${log.rows_new} baris baru, ${log.rows_updated} diperbarui.` });
     setSync(`Data penjualan: ${jam(new Date().toISOString())}`);
     setLists(await api("master", { action: "lists" }));
   }, []);
   useEffect(() => {
     api("master", { action: "lists" }).then((l) => { setLists(l); setMsg(""); }).catch((e) => setMsg(e.message));
-    Promise.resolve().then(() => perbarui(false)).catch((e) => setSync(`Gagal memperbarui: ${e.message}`));
+    Promise.resolve().then(() => perbarui(false)).catch((e) => { setSync("Gagal memperbarui data"); setToast({ text: `Gagal sinkron: ${e.message}`, gagal: true }); });
   }, [perbarui]);
   useEffect(() => {
     let aktif = true; // jawaban lama diabaikan bila toko sudah berganti
@@ -50,7 +58,7 @@ export default function OrderPage() {
 
   const run = async (fn: () => Promise<unknown>, done = "") => {
     setMsg("Memproses…");
-    try { await fn(); setMsg(done); } catch (e) { setMsg((e as Error).message); }
+    try { await fn(); setMsg(""); if (done) setToast({ text: done }); } catch (e) { setMsg(""); setToast({ text: (e as Error).message, gagal: true }); }
   };
   const produk = (id: string) => lists?.products.find((p: any) => p.id === id);
   const edit = (n: number, patch: object) => setLines((l) => l.map((x, i) => (i === n ? { ...x, ...patch } : x)));
@@ -76,7 +84,7 @@ export default function OrderPage() {
     setLists(await api("master", { action: "lists" }));
     setLines([]); setForm({ customerId: "", orderDate: form.orderDate, rawMessage: blocks.slice(1).join("\n") });
     if (blocks.length === 1) setTab("cek");
-  }, "Order tersimpan.");
+  }, "Order berhasil disimpan.");
 
   // semua kata yang diketik harus ada di nama toko, urutan bebas
   const kata = norm(cari).split(" ").filter(Boolean);
@@ -104,7 +112,7 @@ export default function OrderPage() {
           {lines.length > 0 && <>
             <div className="flex flex-wrap gap-2">
               <Pick options={lists.customers} value={form.customerId} placeholder="Pilih toko" onPick={(customerId) => setForm((f) => ({ ...f, customerId }))} />
-              <input type="date" className={field} value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} />
+              <DateInput value={form.orderDate} onChange={(orderDate) => setForm((f) => ({ ...f, orderDate }))} />
             </div>
             {lines.map((l, n) => (
               <div key={n} className="space-y-2 border-t border-white/10 pt-3">
@@ -119,7 +127,7 @@ export default function OrderPage() {
             ))}
             <div className="flex flex-wrap gap-2">
               <button className="btn-ghost" onClick={() => setLines([...lines, { name: "", qty: null, unit: null, productId: "", match: { suggestions: [], status: "MANUAL" } }])}>+ Baris</button>
-              <button className="btn-ink" disabled={!form.customerId || lines.some((l) => !l.productId || !(l.qty > 0))} onClick={simpan}>Simpan order</button>
+              <button className="btn-ink" disabled={!form.customerId || !form.orderDate || lines.some((l) => !l.productId || !(l.qty > 0))} onClick={simpan}>Simpan order</button>
             </div>
           </>}
         </section>
@@ -139,8 +147,14 @@ export default function OrderPage() {
       {lists && tab === "cek" && toko && <>
         <button className="btn-ghost" onClick={() => { setToko(""); setHasil(null); }}>← Cari toko lain</button>
         <h2 className="text-xl font-medium">{lists.customers.find((c: any) => c.id === toko)?.name}</h2>
-        {hasil ? <OrderList items={items} data={{ ...hasil, products: lists.products }} send={(url, body) => run(async () => { await api(url, body); await find(toko); }, "Tersimpan.")} /> : <p className="text-sm text-slate-400">Memuat order…</p>}
+        {hasil ? <OrderList items={items} data={{ ...hasil, products: lists.products }} send={(url, body) => run(async () => { await api(url, body); await find(toko); }, ({ delete: "Order dihapus.", cancel: "Order dibatalkan." } as Record<string, string>)[(body as { action: string }).action] ?? "Perubahan disimpan.")} /> : <p className="text-sm text-slate-400">Memuat order…</p>}
       </>}
+      {toast && (
+        <div role="status" className={`fixed inset-x-4 bottom-28 z-[100] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.gagal ? "bg-rose-600" : "bg-emerald-600"}`}>
+          <span>{toast.gagal ? "✕" : "✓"} {toast.text}</span>
+          <button aria-label="Tutup" onClick={() => setToast(null)}>×</button>
+        </div>
+      )}
     </div>
   );
 }
