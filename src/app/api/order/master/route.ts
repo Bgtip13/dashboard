@@ -10,7 +10,8 @@ export const POST = (req: Request) => handle(async (user, admin) => {
     const ca = await all("customer_aliases");
     const [productAliases, conversions] = await Promise.all([all("product_aliases"), all("product_unit_conversions")]);
     const bad = ok(await db().from("sales_source_rows").select("id").eq("active", true).is("transaction_date", null).limit(1000));
-    return { badDates: bad.length, products, customers, productAliases, conversions, customerAliasRows: ca, customerAliases: Object.fromEntries(ca.filter((a) => a.active).map((a) => [a.normalized_alias, a.customer_id])) };
+    const orderToko = [...new Set((await all("orders")).map((o) => o.customer_id))];
+    return { orderToko, badDates: bad.length, products, customers, productAliases, conversions, customerAliasRows: ca, customerAliases: Object.fromEntries(ca.filter((a) => a.active).map((a) => [a.normalized_alias, a.customer_id])) };
   }
   if (b.action === "parse") {
     const [products, aliases] = await Promise.all([all<{ id: string; name: string }>("products"), all("product_aliases")]);
