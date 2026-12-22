@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any -- data API order */
 import { useState } from "react";
+import { Pick } from "./Pick";
 
 const rp = (n: number) => "Rp" + Math.round(n).toLocaleString("id-ID");
 type T = (p: { head: string[]; rows: React.ReactNode[][] }) => React.ReactNode;
@@ -20,7 +21,7 @@ const stats = (a: any[]) => {
 function Bars({ title, data, money }: { title: string; data: [string, number][]; money?: boolean }) {
   const max = Math.max(1, ...data.map((d) => d[1]));
   return (
-    <section className="card space-y-2 p-4"><h2 className="font-medium">{title}</h2>
+    <section className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] space-y-2 p-5"><h2 className="font-medium">{title}</h2>
       {data.map(([k, v]) => <div key={k} className="text-xs">
         <div className="flex justify-between gap-2"><span className="truncate">{k}</span><span>{money ? rp(v) : v}</span></div>
         <div className="h-1.5 rounded bg-slate-400/20"><div className="h-full rounded bg-emerald-500" style={{ width: `${(v / max) * 100}%` }} /></div>
@@ -43,10 +44,10 @@ export function Dashboard({ items, allocations }: { items: any[]; allocations: a
   ];
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">{kpi.map(([k, v]) => <div key={k} className="card p-3"><p className="lbl">{k}</p><p className="text-lg">{v}</p></div>)}</div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">{kpi.map(([k, v]) => <div key={k} className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-4"><p className="lbl">{k}</p><p className="text-2xl font-semibold tabular-nums">{v}</p></div>)}</div>
       <p className="text-xs text-slate-400">Jumlah kuantitas lintas produk memakai satuan dasar masing-masing.</p>
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="card space-y-2 p-4"><h2 className="font-medium">Order vs realisasi (per tanggal order)</h2>
+        <section className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] space-y-2 p-5"><h2 className="font-medium">Order vs realisasi (per tanggal order)</h2>
           {days.map(([d, a]) => { const x = stats(a); return <div key={d} className="text-xs"><div className="flex justify-between"><span>{d}</span><span>{x.done} / {x.qty} ({x.rate})</span></div>
             <div className="h-2 rounded bg-amber-500"><div className="h-full rounded bg-emerald-500" style={{ width: x.rate === "-" ? 0 : x.rate }} /></div></div>; })}
         </section>
@@ -62,7 +63,7 @@ export function Dashboard({ items, allocations }: { items: any[]; allocations: a
 
 export function Demand({ items, Table }: { items: any[]; Table: T }) {
   const rows = group(items, (i) => `${i.produk}|${i.unit ?? "?"}`).map(([k, a]) => ({ k: k.split("|"), ...stats(a), toko: new Set(a.map((i) => i.toko)).size })).sort((a, b) => b.lost - a.lost);
-  return <section className="card p-4"><Table head={["Produk", "Satuan", "Order", "Realisasi", "Pending", "Pemenuhan", "Jumlah toko", "Lost Sales"]}
+  return <section className="space-y-3"><Table head={["Produk", "Satuan", "Order", "Realisasi", "Pending", "Pemenuhan", "Jumlah toko", "Lost Sales"]}
     rows={rows.map((r) => [r.k[0], r.k[1], r.k[1] === "?" ? "-" : r.qty, r.k[1] === "?" ? "-" : r.done, r.k[1] === "?" ? "-" : r.pending, r.rate, r.toko, rp(r.lost)])} /></section>;
 }
 
@@ -72,10 +73,8 @@ export function History({ items, data, Table }: { items: any[]; data: any; Table
   const name = (p: string) => data.products.find((x: any) => x.id === p)?.name ?? "?";
   const prices = data.sales.filter((x: any) => x.customerId === id && x.unit && x.qty > 0 && x.amount > 0).sort((a: any, b: any) => b.date.localeCompare(a.date)).slice(0, 200);
   return (
-    <section className="card space-y-4 p-4">
-      <select className="rounded-lg border bg-transparent p-2 text-sm" value={id} onChange={(e) => setId(e.target.value)}>
-        <option value="">Pilih toko</option>{data.customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
+    <section className="space-y-4">
+      <Pick options={data.customers} value={id} onPick={setId} placeholder="Pilih toko" />
       {id && <>
         <p className="text-sm">Order {s.qty} · Realisasi {s.done} · Pending {s.pending} · Pemenuhan {s.rate} · Potensi {rp(s.lost)}</p>
         <Table head={["Tanggal", "Produk", "Order", "Realisasi", "Sisa", "Harga", "Potensi"]} rows={mine.map((i) => [i.orderDate, i.produk, `${i.qty} ${i.unit ?? ""}`,

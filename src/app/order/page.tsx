@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import { Dashboard, Demand, History, downloadCsv } from "./Reports";
+import { FilterBar, FilterGroup, FilterMulti, FilterPills, FilterSearch } from "@/components/FilterBar";
+import DateRangePicker from "@/components/DateRangePicker";
 import { OrderList, STATUS } from "./OrderList";
 import { Pick } from "./Pick";
 import { Table } from "./Table";
@@ -15,7 +17,7 @@ const api = async (url: string, body?: unknown) => {
   return j;
 };
 const rp = (n: number) => "Rp" + Math.round(n).toLocaleString("id-ID");
-const field = "rounded-lg border border-slate-400/40 bg-transparent px-2 py-1.5 text-sm";
+const field = "h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm outline-none focus:border-indigo-400/60 [&>option]:bg-slate-900";
 const TABS = ["Input WhatsApp", "Order & Pending", "Lost Sales", "Review Satuan", "Dashboard", "Produk", "Riwayat Toko", "Master Data"];
 
 const Units = ({ value, onPick }: { value: string; onPick: (u: string) => void }) => (
@@ -27,19 +29,19 @@ const Units = ({ value, onPick }: { value: string; onPick: (u: string) => void }
 export default function OrderPage() {
   const [tab, setTab] = useState(4);
   const [dari, setDari] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<string[]>([]);
   const [toko, setToko] = useState("");
-  const [area, setArea] = useState("");
+  const [area, setArea] = useState<string[]>([]);
   const [sampai, setSampai] = useState("");
   const [alias, setAlias] = useState("");
   const [data, setData] = useState<any>(null);
   const [msg, setMsg] = useState("Memuat…");
   const [cari, setCari] = useState("");
-  const [form, setForm] = useState({ customerId: "", orderDate: "", rawMessage: "", notes: "" });
+  const [form, setForm] = useState({ customerId: "", orderDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }), rawMessage: "", notes: "" });
   const [lines, setLines] = useState<any[]>([]);
 
   const load = useCallback(async () => {
-    const [lists, orders, queue] = await Promise.all([api("master", { action: "lists" }), api("orders"), api("master")]);
+    const [lists, orders, queue] = await Promise.all([api("master", { action: "lists" }), api("orders"), api("master").catch(() => [])]);
     setData({ ...lists, ...orders, queue }); setMsg("");
   }, []);
   useEffect(() => { Promise.resolve().then(load).catch((e) => setMsg(e.message)); }, [load]);
@@ -53,7 +55,7 @@ export default function OrderPage() {
   const items: any[] = (data?.items ?? []).map((i: any) => {
     const o = order(data.itemOrder[i.id]);
     return { ...i, o, area: data.customers.find((c: any) => c.id === i.customerId)?.area || "?", toko: nama("customers", i.customerId), produk: nama("products", i.productId), lost: i.status !== "CANCELLED" && i.price != null && !i.status.endsWith("REVIEW") ? i.pending * i.price : null };
-  }).filter((i: any) => (!status || i.status === status) && (!toko || i.customerId === toko) && (!area || i.area === area) && (!dari || i.orderDate >= dari) && (!sampai || i.orderDate <= sampai) && `${i.toko} ${i.produk} ${i.o.order_number} ${i.status} ${i.area}`.toLowerCase().includes(cari.toLowerCase()));
+  }).filter((i: any) => (!status.length || status.includes(i.status)) && (!toko || i.customerId === toko) && (!area.length || area.includes(i.area)) && (!dari || i.orderDate >= dari) && (!sampai || i.orderDate <= sampai) && `${i.toko} ${i.produk} ${i.o.order_number} ${i.status} ${i.area}`.toLowerCase().includes(cari.toLowerCase()));
 
   const rank = (key: "toko" | "produk" | "area") => {
     const sum: Record<string, number> = {};
@@ -62,35 +64,32 @@ export default function OrderPage() {
   };
   // beberapa pesan: tiap pesan diawali "Order ...", diproses satu per satu
   const blocks = form.rawMessage.split(/\n(?=\s*order\b)/i);
+  const suggest = (id: string) => { const x = data?.products.find((v: any) => v.id === id); return x && !x.mixed_unit ? x.base_unit : null; };
   const edit = (n: number, patch: object) => setLines((l) => l.map((x, i) => (i === n ? { ...x, ...patch } : x)));
 
   return (
-    <div className="space-y-5">
+    <div className="page-redesign module-workspace relative space-y-7 py-5 sm:py-7">
       <PageHeader crumb="Order Management" title="Order" sub={msg}>
         <button className="btn-ink rounded-full px-4 py-2 text-sm" onClick={() => run(() => api("sync", {}), "Sinkronisasi selesai.")}>Sync Data Penjualan</button>
       </PageHeader>
-      {data && <>
-        <datalist id="toko">{data.customers.map((c: any) => <option key={c.id} value={c.name} />)}</datalist>
-        <datalist id="produk">{data.products.map((c: any) => <option key={c.id} value={c.name} />)}</datalist>
-      </>}
-      <div className="flex gap-2 overflow-x-auto pb-1">{TABS.map((t, i) => <button key={t} onClick={() => setTab(i)} className={`${tab === i ? "btn-ink" : "btn-ghost"} shrink-0 rounded-full px-4 py-2 text-sm`}>{t}</button>)}</div>
+      <FilterPills id="order-tab" size="sm" className="w-fit max-w-full !rounded-2xl" value={String(tab)} onChange={(v) => setTab(Number(v))} items={[4, 0, 1, 2, 5, 6, 3, 7].map((i) => ({ key: String(i), label: TABS[i] }))} />
       {data && tab === 0 && (
-        <section className="card space-y-3 p-4">
+        <section className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] space-y-3 p-5">
           <div className="flex flex-wrap gap-2">
-            <Pick list="toko" options={data.customers} value={form.customerId} placeholder="Ketik nama toko" onPick={(customerId) => setForm((f) => ({ ...f, customerId }))} />
+            <Pick options={data.customers} value={form.customerId} placeholder="Ketik nama toko" onPick={(customerId) => setForm((f) => ({ ...f, customerId }))} />
             <input className={field} placeholder="Nama toko di WhatsApp" value={alias} onChange={(e) => { setAlias(e.target.value); const hit = data.customerAliases[e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()]; if (hit) setForm({ ...form, customerId: hit }); }} />
             <input type="date" className={field} value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} />
             <input className={field} placeholder="Catatan" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
-          <textarea className={`${field} w-full`} rows={6} placeholder="Tempel pesan WhatsApp" value={form.rawMessage} onChange={(e) => { setForm({ ...form, rawMessage: e.target.value }); setLines([]); }} />
-          <button className="btn-ghost rounded-full px-4 py-2 text-sm" onClick={() => run(async () => setLines((await api("master", { action: "parse", message: blocks[0] })).map((l: any) => ({ ...l, productId: l.match.id ?? "", save: false }))), "Periksa hasil di bawah.")}>Analisis Pesan</button>
+          <textarea className={`${field} !h-44 w-full py-3`} rows={6} placeholder="Tempel pesan WhatsApp" value={form.rawMessage} onChange={(e) => { setForm({ ...form, rawMessage: e.target.value }); setLines([]); }} />
+          <button className="btn-ghost rounded-full px-4 py-2 text-sm" onClick={() => run(async () => setLines((await api("master", { action: "parse", message: blocks[0] })).map((l: any) => ({ ...l, productId: l.match.id ?? "", unit: l.unit ?? suggest(l.match.id), save: false }))), "Periksa hasil di bawah.")}>Analisis Pesan</button>
           {blocks.length > 1 && <span className="ml-2 text-sm">{blocks.length} pesan; dianalisis satu per satu, pilih toko untuk tiap pesan.</span>}
           <button className="btn-ghost ml-2 rounded-full px-4 py-2 text-sm" onClick={() => setLines([...lines, { name: "(manual)", qty: null, unit: null, productId: "", save: false, match: { suggestions: [], status: "MANUAL" } }])}>Tambah baris</button>
           {lines.length > 0 && <>
             <Table head={["Dari WhatsApp", "Produk resmi", "Qty", "Satuan", "Status", "Simpan alias", ""]} rows={lines.map((l, n) => [
               l.name,
               <div key="p" className="space-y-1">
-                <Pick list="produk" options={data.products} value={l.productId} placeholder="Ketik nama produk" onPick={(productId) => edit(n, { productId })} />
+                <Pick options={data.products} value={l.productId} placeholder="Ketik nama produk" onPick={(productId) => edit(n, { productId, unit: l.unit ?? suggest(productId) })} />
                 {!l.productId && l.match.suggestions.slice(0, 3).map((x: any) => <button key={x.id} className="block text-xs underline" onClick={() => edit(n, { productId: x.id })}>Saran: {x.name}</button>)}
               </div>,
               <input key="q" type="number" className={`${field} w-20`} value={l.qty ?? ""} onChange={(e) => edit(n, { qty: Number(e.target.value) })} />,
@@ -109,16 +108,21 @@ export default function OrderPage() {
           </>}
         </section>
       )}
-      {data && tab !== 0 && tab !== 3 && tab !== 7 && <div className="flex flex-wrap items-center gap-2">
-        <input className={field} placeholder="Cari toko, produk, area, status" value={cari} onChange={(e) => setCari(e.target.value)} />
-        <select aria-label="Status" className={field} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Semua status</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
-        <select aria-label="Area" className={field} value={area} onChange={(e) => setArea(e.target.value)}><option value="">Semua area</option>{[...new Set(data.customers.map((c: any) => c.area).filter(Boolean) as string[])].sort().map((a) => <option key={a}>{a}</option>)}</select>
-        <Pick key={toko ? "t" : "kosong"} list="toko" options={data.customers} value={toko} placeholder="Semua toko" onPick={setToko} />
-        <button className="btn-ghost rounded-full px-4 py-2 text-sm" onClick={() => { setCari(""); setStatus(""); setArea(""); setToko(""); setDari(""); setSampai(""); }}>Reset filter</button>
-        <input type="date" aria-label="Dari" className={field} value={dari} onChange={(e) => setDari(e.target.value)} />
-        <input type="date" aria-label="Sampai" className={field} value={sampai} onChange={(e) => setSampai(e.target.value)} />
-        <button className="btn-ghost rounded-full px-4 py-2 text-sm" onClick={() => downloadCsv([["ID", "Tanggal", "Toko", "Area", "Produk", "Order", "Satuan", "Realisasi", "Sisa", "Harga", "Potensi", "Status"], ...items.map((i) => [i.o.order_number, i.orderDate, i.toko, i.area, i.produk, i.qty, i.unit, i.fulfilled, i.pending, i.price, i.lost, i.status])])}>Ekspor CSV</button>
-      </div>}
+      {data && tab !== 0 && tab !== 3 && tab !== 7 && (
+        <FilterBar>
+          <FilterGroup label="Periode">
+            <DateRangePicker dari={dari} sampai={sampai} max={data.orders.map((o: any) => o.order_date).sort().at(-1) ?? new Date().toISOString().slice(0, 10)} adaData={new Set<string>(data.orders.map((o: any) => o.order_date))} onChange={(a, b) => { setDari(a); setSampai(b); }} />
+          </FilterGroup>
+          <FilterGroup label="Filter">
+            <FilterMulti label="Status" values={status} onChange={setStatus} options={Object.entries(STATUS).map(([value, v]) => ({ value, label: v[0] }))} />
+            <FilterMulti label="Area" values={area} onChange={setArea} options={[...new Set(data.customers.map((c: any) => c.area).filter(Boolean) as string[])].sort().map((value) => ({ value }))} />
+          </FilterGroup>
+          <FilterGroup label="Toko"><Pick options={data.customers} value={toko} placeholder="Semua toko" onPick={setToko} /></FilterGroup>
+          <FilterSearch className="basis-full" value={cari} onChange={setCari} placeholder="🔍 Cari toko / produk / nomor order…" />
+          <button className="btn-ghost" onClick={() => { setCari(""); setStatus([]); setArea([]); setToko(""); setDari(""); setSampai(""); }}>Reset</button>
+          <button className="btn-ghost" onClick={() => downloadCsv([["ID", "Tanggal", "Toko", "Area", "Produk", "Order", "Satuan", "Realisasi", "Sisa", "Harga", "Potensi", "Status"], ...items.map((i) => [i.o.order_number, i.orderDate, i.toko, i.area, i.produk, i.qty, i.unit, i.fulfilled, i.pending, i.price, i.lost, i.status])])}>Ekspor CSV</button>
+        </FilterBar>
+      )}
       {data && tab === 4 && <Dashboard items={items} allocations={data.allocations} />}
       {data && tab === 5 && <Demand items={items} Table={Table} />}
       {data && tab === 6 && <History items={items} data={data} Table={Table} />}
@@ -126,11 +130,11 @@ export default function OrderPage() {
       {data && tab === 2 && (
         <div className="grid gap-4 lg:grid-cols-3">
           <p className="lg:col-span-3 text-xl">Total terhitung: {rp(items.reduce((s, i) => s + (i.lost ?? 0), 0))} <span className="text-sm text-slate-400">· {items.filter((i) => i.pending > 0 && i.lost == null && i.status !== "CANCELLED").length} item belum bisa dihitung</span></p>
-          {(["toko", "produk", "area"] as const).map((k) => <section key={k} className="card p-4"><Table head={[k.toUpperCase(), "Potensi"]} rows={rank(k)} /></section>)}
+          {(["toko", "produk", "area"] as const).map((k) => <section key={k} className="space-y-3"><Table head={[k.toUpperCase(), "Potensi"]} rows={rank(k)} /></section>)}
         </div>
       )}
       {data && tab === 7 && (
-        <section className="card space-y-4 p-4">
+        <section className="space-y-4">
           <h2 className="font-medium">Data Quality</h2>
           <Table head={["Masalah", "Jumlah"]} rows={[["Baris tanpa satuan (maks. 100)", data.queue.length], ["Baris tanpa tanggal valid", data.badDates],
             ...["UNIT_REVIEW", "PRODUCT_REVIEW", "CUSTOMER_REVIEW"].map((s) => ["Item " + s, data.items.filter((i: any) => i.status === s).length]),
@@ -145,8 +149,9 @@ export default function OrderPage() {
         </section>
       )}
       {data && tab === 3 && (
-        <section className="card p-4">
+        <section className="space-y-3">
           <p className="mb-3 text-sm text-slate-400">Menampilkan {data.queue.length} transaksi terbaru yang menunggu (maks. 100). Satuan dasar diisi sekali per produk; isi “1 satuan ini = … satuan dasar” bila berbeda.</p>
+          <button className="btn-ink mb-3" onClick={() => { if (window.confirm("Jadikan PCS sebagai satuan dasar untuk semua produk non-wetfood yang belum punya satuan? Lakukan hanya bila penjualannya memang dicatat per pcs.")) run(() => api("master", { action: "bulkUnit", unit: "PCS" }), "Satuan dasar diisi."); }}>Isi PCS untuk semua non-wetfood</button>
           <Table head={["Tanggal", "Toko", "Produk", "Qty", "Nilai per qty", "Satuan baris", "Satuan dasar", "Konversi"]} rows={data.queue.slice(0, 100).map((q: any) => {
             const base = data.products.find((p: any) => p.id === q.productId)?.base_unit ?? "";
             return [q.date, q.customer, q.product, q.qty, q.perQty == null ? "-" : rp(q.perQty),
