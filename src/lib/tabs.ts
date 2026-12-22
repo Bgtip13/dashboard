@@ -7,6 +7,7 @@ export const TAB_LIST: readonly TabDef[] = [
   { key: "dap", href: "/dap", label: "DAP" },
   { key: "produk", href: "/produk", label: "Produk" },
   { key: "catatan", href: "/catatan", label: "Catatan" },
+  { key: "order", href: "/order", label: "Order" },
 ];
 
 export const ALL_TAB_KEYS: readonly string[] = TAB_LIST.map((t) => t.key);

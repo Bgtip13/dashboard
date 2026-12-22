@@ -30,6 +30,8 @@ export type ProdukRow = {
   /** Format ISO "YYYY-MM-DD"; kosong "" bila tab belum punya kolom Tanggal / selnya kosong */
   tanggal: string;
   qty: number; penjualan: number;
+  /** kosong bila sheet belum punya kolom Satuan */
+  satuan?: string;
 };
 export type ProdukBulanData = { label: string; rows: ProdukRow[] };
 export type ProdukSemua = { updatedAt: string; bulan: ProdukBulanData[]; catatan: string[] };
@@ -157,6 +159,7 @@ function toRows(csv: string, label: string): ProdukRow[] {
       tanggal: parseTanggal(at(r, cTgl)),
       qty: parseNum(at(r, cQty)),
       penjualan: parseNum(at(r, cPj)),
+      satuan: teks(at(r, idx(["SATUAN", "UNIT"], -1))),
     }));
 }
 
