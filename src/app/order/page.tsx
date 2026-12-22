@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
 import PageHeader from "@/components/PageHeader";
-import { norm, UNIT_LIST } from "@/lib/order/engine";
+import { norm } from "@/lib/order/engine";
 import { OrderList } from "./OrderList";
 import { Pick } from "./Pick";
 
@@ -24,11 +24,12 @@ export default function OrderPage() {
   const [msg, setMsg] = useState("Memuat…");
   const [sync, setSync] = useState("");
   const [cari, setCari] = useState("");
+  const [toko, setToko] = useState("");
   const [hasil, setHasil] = useState<any>(null);
   const [form, setForm] = useState({ customerId: "", orderDate: today(), rawMessage: "" });
   const [lines, setLines] = useState<any[]>([]);
 
-  const find = useCallback(async (q: string) => setHasil(q.trim().length < 2 ? null : await api(`orders?toko=${encodeURIComponent(q.trim())}`)), []);
+  const find = useCallback(async (id: string) => setHasil(id ? await api(`orders?id=${id}`) : null), []);
   const perbarui = useCallback(async (paksa: boolean) => {
     const last = (await api("sync")).last as string | undefined;
     if (!paksa && last && Date.now() - Date.parse(last) < 15 * 60_000) return setSync(`Data penjualan: ${jam(last)}`);
@@ -42,9 +43,10 @@ export default function OrderPage() {
     Promise.resolve().then(() => perbarui(false)).catch((e) => setSync(`Gagal memperbarui: ${e.message}`));
   }, [perbarui]);
   useEffect(() => {
-    const t = setTimeout(() => find(cari).catch((e) => setMsg(e.message)), 400);
-    return () => clearTimeout(t);
-  }, [cari, find, sync]);
+    let aktif = true; // jawaban lama diabaikan bila toko sudah berganti
+    if (toko) api(`orders?id=${toko}`).then((r) => { if (aktif) setHasil(r); }).catch((e) => setMsg(e.message));
+    return () => { aktif = false; };
+  }, [toko, sync]);
 
   const run = async (fn: () => Promise<unknown>, done = "") => {
     setMsg("Memproses…");
@@ -70,10 +72,17 @@ export default function OrderPage() {
     for (const l of lines) if (l.match.status !== "COCOK" && l.name) await api("master", { action: "alias", alias: l.name, productId: l.productId }).catch(() => {});
     const head = blocks[0].match(/^\s*order\s+([^:\n]+)/i)?.[1]?.trim();
     if (head) await api("master", { action: "customerAlias", alias: head, customerId: form.customerId }).catch(() => {});
-    setCari(lists.customers.find((c: any) => c.id === form.customerId)?.name ?? "");
+    setHasil(null); setToko(form.customerId);
+    setLists(await api("master", { action: "lists" }));
     setLines([]); setForm({ customerId: "", orderDate: form.orderDate, rawMessage: blocks.slice(1).join("\n") });
     if (blocks.length === 1) setTab("cek");
   }, "Order tersimpan.");
+
+  // semua kata yang diketik harus ada di nama toko, urutan bebas
+  const kata = norm(cari).split(" ").filter(Boolean);
+  const punya = new Set<string>(lists?.orderToko ?? []);
+  const cocok: any[] = (lists?.customers ?? []).filter((c: any) => kata.length ? kata.every((k) => norm(c.name).includes(k)) : punya.has(c.id))
+    .sort((a: any, b: any) => Number(punya.has(b.id)) - Number(punya.has(a.id)) || a.name.localeCompare(b.name));
 
   const items = (hasil?.items ?? []).map((i: any) => {
     const o = hasil.orders.find((x: any) => x.id === hasil.itemOrder[i.id]);
@@ -104,23 +113,33 @@ export default function OrderPage() {
                 {!l.productId && l.match.suggestions.slice(0, 3).map((s: any) => <button key={s.id} className="btn-ghost mr-2" onClick={() => edit(n, { productId: s.id })}>{s.name}</button>)}
                 <div className="flex gap-2">
                   <input type="number" min="0" placeholder="Qty" className={`${field} w-24`} value={l.qty ?? ""} onChange={(e) => edit(n, { qty: Number(e.target.value) })} />
-                  <select className={field} value={l.unit ?? ""} onChange={(e) => edit(n, { unit: e.target.value || null })}><option value="">satuan?</option>{[...new Set([...UNIT_LIST, ...(l.unit ? [l.unit] : [])])].map((u) => <option key={u}>{u}</option>)}</select>
                   <button className="btn-ghost" onClick={() => setLines(lines.filter((_, i) => i !== n))}>Hapus</button>
                 </div>
               </div>
             ))}
             <div className="flex flex-wrap gap-2">
               <button className="btn-ghost" onClick={() => setLines([...lines, { name: "", qty: null, unit: null, productId: "", match: { suggestions: [], status: "MANUAL" } }])}>+ Baris</button>
-              <button className="btn-ink" disabled={!form.customerId || lines.some((l) => !l.productId || !(l.qty > 0) || !l.unit)} onClick={simpan}>Simpan order</button>
+              <button className="btn-ink" disabled={!form.customerId || lines.some((l) => !l.productId || !(l.qty > 0))} onClick={simpan}>Simpan order</button>
             </div>
           </>}
         </section>
       )}
 
-      {lists && tab === "cek" && <>
+      {lists && tab === "cek" && !toko && <>
         <FilterSearch className="w-full" value={cari} onChange={setCari} placeholder="🔍 Ketik nama toko…" />
-        {!hasil ? <p className="text-center text-sm text-slate-400">Ketik minimal 2 huruf nama toko untuk melihat ordernya.</p>
-          : <OrderList items={items} data={{ ...hasil, products: lists.products }} send={(url, body) => run(async () => { await api(url, body); await find(cari); }, "Tersimpan.")} />}
+        {cocok.length === 0 && <p className="text-center text-sm text-slate-400">{kata.length ? "Toko tidak ditemukan." : "Belum ada order. Ketik nama toko untuk mencari."}</p>}
+        <div className="space-y-2">
+          {cocok.slice(0, 30).map((c) => (
+            <button key={c.id} className="flex w-full justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left" onClick={() => { setHasil(null); setToko(c.id); }}>
+              <span>{c.name}</span><span className="shrink-0 text-xs text-slate-400">{punya.has(c.id) ? "ada order ›" : "belum ada order"}</span>
+            </button>
+          ))}
+        </div>
+      </>}
+      {lists && tab === "cek" && toko && <>
+        <button className="btn-ghost" onClick={() => { setToko(""); setHasil(null); }}>← Cari toko lain</button>
+        <h2 className="text-xl font-medium">{lists.customers.find((c: any) => c.id === toko)?.name}</h2>
+        {hasil ? <OrderList items={items} data={{ ...hasil, products: lists.products }} send={(url, body) => run(async () => { await api(url, body); await find(toko); }, "Tersimpan.")} /> : <p className="text-sm text-slate-400">Memuat order…</p>}
       </>}
     </div>
   );

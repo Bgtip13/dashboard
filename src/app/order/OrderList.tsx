@@ -1,11 +1,10 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any -- data API order */
 import { useState } from "react";
-import { UNIT_LIST } from "@/lib/order/engine";
 import { Pick } from "./Pick";
 
 export const STATUS: Record<string, [string, string]> = {
-  WAITING: ["Menunggu", "bg-amber-500/20"], PARTIAL: ["Sebagian", "bg-sky-500/20"], FULFILLED: ["Terpenuhi", "bg-emerald-500/20"],
+  WAITING: ["Belum terpenuhi", "bg-amber-500/20"], PARTIAL: ["Terpenuhi sebagian", "bg-sky-500/20"], FULFILLED: ["Terpenuhi", "bg-emerald-500/20"],
   CANCELLED: ["Batal", "bg-slate-500/20"], UNIT_REVIEW: ["Cek satuan", "bg-rose-500/20"], PRODUCT_REVIEW: ["Cek produk", "bg-rose-500/20"], CUSTOMER_REVIEW: ["Cek toko", "bg-rose-500/20"],
 };
 const field = "h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm outline-none focus:border-indigo-400/60 [&>option]:bg-slate-900";
@@ -30,8 +29,8 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
         return (
           <article key={o.id} className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] space-y-3 p-5">
             <button className="block w-full text-left" aria-expanded={buka === o.id} onClick={() => setBuka(buka === o.id ? "" : o.id)}>
-              <span className="flex justify-between gap-2"><span className="font-medium">{g[0].toko}</span><span>{buka === o.id ? "▴" : "▾"}</span></span>
-              <span className="block text-xs text-slate-400">{o.order_date} · {o.order_number}</span>
+              <span className="flex justify-between gap-2"><span className="font-medium">Order {o.order_date}</span><span>{buka === o.id ? "▴" : "▾"}</span></span>
+              <span className="block text-xs text-slate-400">{o.order_number}</span>
               <span className="block text-sm">{o.status === "CANCELLED" ? "Dibatalkan" : `${g.filter((i) => i.status === "FULFILLED").length} dari ${g.length} produk terpenuhi`}</span>
             </button>
             {buka !== o.id ? null : draft?.orderId === o.id ? (
@@ -42,7 +41,6 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
                   <div key={l.id ?? n} className="flex flex-wrap gap-2">
                     <Pick options={data.products} value={l.productId} placeholder="Ketik nama produk" onPick={(productId) => edit(n, { productId })} />
                     <input type="number" min="0" className={`${field} w-20`} value={l.qty || ""} onChange={(e) => edit(n, { qty: Number(e.target.value) })} />
-                    <select className={field} value={l.unit ?? ""} onChange={(e) => edit(n, { unit: e.target.value || null })}><option value="">satuan?</option>{UNIT_LIST.map((u) => <option key={u}>{u}</option>)}</select>
                     <button className={btn} onClick={() => setDraft({ ...draft, items: draft.items.filter((_: any, i: number) => i !== n) })}>Hapus item</button>
                   </div>
                 ))}
@@ -57,7 +55,7 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
                 {g.map((i) => (
                   <div key={i.id} className="border-t border-white/10 pt-2 text-sm">
                     <div className="flex justify-between gap-2"><span>{i.produk}</span><span className={`h-fit whitespace-nowrap rounded-full px-2 text-xs ${STATUS[i.status]?.[1]}`}>{STATUS[i.status]?.[0] ?? i.status}</span></div>
-                    <p className="text-xs text-slate-400">Order {i.qty} {i.unit ?? ""} · Terkirim {i.fulfilled} · Sisa {i.pending} · {i.price == null ? "harga belum ada" : rp(i.price)}{i.lost ? ` · potensi ${rp(i.lost)}` : ""}</p>
+                    <p className="text-xs text-slate-400">Order {i.qty} · Terkirim {i.fulfilled} · Sisa {i.pending} · {i.price == null ? "harga belum ada" : rp(i.price)}{i.lost ? ` · potensi ${rp(i.lost)}` : ""}</p>
                     {i.reason && <p className="mt-1 text-xs text-amber-600">⚠ {i.reason}</p>}
                     {data.allocations.some((a: any) => a.itemId === i.id) && <p className="text-xs text-slate-400">Realisasi: {data.allocations.filter((a: any) => a.itemId === i.id).map((a: any) => `${a.date} (${a.qty})`).join(", ")}</p>}
                   </div>
