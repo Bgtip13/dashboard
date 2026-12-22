@@ -7,7 +7,7 @@ import { all, convert, db, handle, ok, salesFor } from "@/lib/order/server";
 export const GET = () => handle(async () => {
   const { orders, items: rows, sales, results, allocations } = await loadAll();
   const buyers = new Set(orders.map((o) => o.customer_id));
-  return { sales: sales.filter((s) => buyers.has(s.customerId)), orders, itemOrder: Object.fromEntries(rows.map((r) => [r.id, r.order_id])), items: results, allocations, lostSales: lostSales(results) };
+  return { rawItems: rows, sales: sales.filter((s) => buyers.has(s.customerId)), orders, itemOrder: Object.fromEntries(rows.map((r) => [r.id, r.order_id])), items: results, allocations, lostSales: lostSales(results) };
 });
 
 export const POST = (req: Request) => handle(async (user) => {
