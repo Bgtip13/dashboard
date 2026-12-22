@@ -1,13 +1,24 @@
 import { toSales } from "@/lib/order/compute";
-import { lostSales, priceAt } from "@/lib/order/engine";
+import { lostSales, priceAt, type Item, type Sale } from "@/lib/order/engine";
 import { loadAll, persist } from "@/lib/order/persist";
 import { all, convert, db, handle, ok, salesFor } from "@/lib/order/server";
 
 /** Rekonsiliasi dihitung saat dibaca: selalu konsisten, tanpa alokasi ganda. */
+/** Penjelasan singkat mengapa item belum terpenuhi. */
+function reason(i: Item & { pending: number; status: string }, sales: Sale[]) {
+  if (i.status === "CANCELLED" || i.pending <= 0) return null;
+  if (!i.unit) return "Order belum punya satuan. Klik Edit lalu pilih satuan.";
+  const after = sales.filter((s) => s.customerId === i.customerId && s.productId === i.productId && s.date >= i.orderDate);
+  if (!after.length) return "Belum ada penjualan toko dan produk ini sejak tanggal order pada data Sync terakhir. Klik Sync; cek juga nama toko dan produk.";
+  if (after.some((s) => !s.unit)) return "Satuan pada penjualan belum terbaca. Cek kolom Satuan lalu Sync.";
+  const other = [...new Set(after.filter((s) => s.unit !== i.unit).map((s) => s.unit))];
+  return other.length ? `Satuan penjualan ${other.join(", ")}, order ${i.unit}. Atur konversi atau Edit order.` : null;
+}
+
 export const GET = () => handle(async () => {
   const { orders, items: rows, sales, results, allocations } = await loadAll();
   const buyers = new Set(orders.map((o) => o.customer_id));
-  return { rawItems: rows, sales: sales.filter((s) => buyers.has(s.customerId)), orders, itemOrder: Object.fromEntries(rows.map((r) => [r.id, r.order_id])), items: results, allocations, lostSales: lostSales(results) };
+  return { rawItems: rows, sales: sales.filter((s) => buyers.has(s.customerId)), orders, itemOrder: Object.fromEntries(rows.map((r) => [r.id, r.order_id])), items: results.map((i) => ({ ...i, reason: reason(i, sales) })), allocations, lostSales: lostSales(results) };
 });
 
 export const POST = (req: Request) => handle(async (user) => {
