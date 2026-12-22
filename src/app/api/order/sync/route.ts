@@ -5,9 +5,14 @@ import { all, db, handle, ok, scan } from "@/lib/order/server";
 
 export const maxDuration = 300;
 
+export const GET = () => handle(async () => ({ last: ok(await db().from("sync_logs").select("created_at").order("created_at", { ascending: false }).limit(1))[0]?.created_at }));
+
 export const POST = () => handle(async (user) => {
   const sheet = await fetchProdukSemuaBulan();
-  const rows = sheet.bulan.flatMap((b) => b.rows);
+  // rutin hanya 2 bulan terakhir agar cepat; semua bulan bila database masih kosong
+  const kosong = !ok(await db().from("sales_source_rows").select("id").limit(1)).length;
+  const bulan = kosong ? sheet.bulan : sheet.bulan.slice(-2);
+  const rows = bulan.flatMap((b) => b.rows);
   const started = new Date().toISOString();
   const master = async (table: string, items: Map<string, object>) => {
     const list = [...items.values()];
@@ -20,7 +25,7 @@ export const POST = () => handle(async (user) => {
   const wet = [...new Set(rows.filter((r) => /wet|pouch|\bcan\b/i.test(r.kategori)).map((r) => prod.get(r.barang)!))];
   for (let i = 0; i < wet.length; i += 200) ok(await db().from("products").update({ mixed_unit: true }).in("id", wet.slice(i, i + 200)).select("id"));
 
-  const stored = await scan("sales_source_rows", "id, source_row_identifier, row_hash, source_sheet, active");
+  const stored = await scan("sales_source_rows", "id, source_row_identifier, row_hash, source_sheet, active", { source_sheet: bulan.map((b) => b.label) });
   const old = new Map(stored.map((x) => [x.source_row_identifier, x]));
   const seen: Record<string, number> = {};
   let baru = 0, ubah = 0, invalid = 0;
@@ -38,11 +43,11 @@ export const POST = () => handle(async (user) => {
   for (let i = 0; i < changed.length; i += 1000)
     ok(await db().from("sales_source_rows").upsert(changed.slice(i, i + 1000), { onConflict: "source_row_identifier" }).select("id").limit(1));
   // baris yang hilang dari tab yang berhasil dibaca dinonaktifkan agar tidak terhitung dobel
-  const current = new Set(payload.map((x) => x.source_row_identifier)), sheets = new Set<string>(sheet.bulan.map((b) => b.label));
+  const current = new Set(payload.map((x) => x.source_row_identifier)), sheets = new Set<string>(bulan.map((b) => b.label));
   const gone = stored.filter((x) => x.active && sheets.has(x.source_sheet) && !current.has(x.source_row_identifier)).map((x) => x.id);
   for (let i = 0; i < gone.length; i += 200) ok(await db().from("sales_source_rows").update({ active: false }).in("id", gone.slice(i, i + 200)).select("id"));
   const log = { rows_read: rows.length, rows_new: baru, rows_updated: ubah, rows_invalid: invalid, rows_removed: gone.length, status: sheet.catatan.length ? "SEBAGIAN" : "OK", message: sheet.catatan.join("; "), created_by: user };
   ok(await db().from("sync_logs").insert(log).select("id"));
   await persist(user);
   return log;
-}, true);
+});
