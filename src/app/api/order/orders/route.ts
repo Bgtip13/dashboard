@@ -17,10 +17,8 @@ function reason(i: Item & { pending: number; status: string }, sales: Sale[]) {
 
 /** Hanya order toko yang dicari, supaya tetap ringan walau datanya banyak. */
 export const GET = (req: Request) => handle(async () => {
-  const q = (new URL(req.url).searchParams.get("toko") ?? "").replace(/[%_\\]/g, " ").trim();
-  if (q.length < 2) return { orders: [], rawItems: [], itemOrder: {}, items: [], allocations: [] };
-  const toko = ok(await db().from("customers").select("id").ilike("name", `%${q}%`).limit(30)).map((c) => c.id);
-  const orders = toko.length ? ok(await db().from("orders").select("*").in("customer_id", toko).order("order_date", { ascending: false }).limit(200)) : [];
+  const id = new URL(req.url).searchParams.get("id") ?? "";
+  const orders = id ? ok(await db().from("orders").select("*").eq("customer_id", id).order("order_date", { ascending: false }).limit(200)) : [];
   const rows = orders.length ? await scan("order_items", "*", { order_id: orders.map((o) => o.id) }) : [];
   const [products, convs, salesRows] = await Promise.all([all("products"), all("product_unit_conversions"), salesFor(orders, rows)]);
   const { sales, results, allocations } = compute(products, convs, salesRows, orders, rows);
