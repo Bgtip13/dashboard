@@ -1,7 +1,7 @@
-import { toSales } from "@/lib/order/compute";
-import { lostSales, priceAt, type Item, type Sale } from "@/lib/order/engine";
-import { loadAll, persist } from "@/lib/order/persist";
-import { all, convert, db, handle, ok, salesFor } from "@/lib/order/server";
+import { compute, toSales } from "@/lib/order/compute";
+import { priceAt, type Item, type Sale } from "@/lib/order/engine";
+import { persist } from "@/lib/order/persist";
+import { all, convert, db, handle, ok, salesFor, scan } from "@/lib/order/server";
 
 /** Rekonsiliasi dihitung saat dibaca: selalu konsisten, tanpa alokasi ganda. */
 /** Penjelasan singkat mengapa item belum terpenuhi. */
@@ -15,10 +15,16 @@ function reason(i: Item & { pending: number; status: string }, sales: Sale[]) {
   return other.length ? `Satuan penjualan ${other.join(", ")}, order ${i.unit}. Atur konversi atau Edit order.` : null;
 }
 
-export const GET = () => handle(async () => {
-  const { orders, items: rows, sales, results, allocations } = await loadAll();
-  const buyers = new Set(orders.map((o) => o.customer_id));
-  return { rawItems: rows, sales: sales.filter((s) => buyers.has(s.customerId)), orders, itemOrder: Object.fromEntries(rows.map((r) => [r.id, r.order_id])), items: results.map((i) => ({ ...i, reason: reason(i, sales) })), allocations, lostSales: lostSales(results) };
+/** Hanya order toko yang dicari, supaya tetap ringan walau datanya banyak. */
+export const GET = (req: Request) => handle(async () => {
+  const q = (new URL(req.url).searchParams.get("toko") ?? "").replace(/[%_\\]/g, " ").trim();
+  if (q.length < 2) return { orders: [], rawItems: [], itemOrder: {}, items: [], allocations: [] };
+  const toko = ok(await db().from("customers").select("id").ilike("name", `%${q}%`).limit(30)).map((c) => c.id);
+  const orders = toko.length ? ok(await db().from("orders").select("*").in("customer_id", toko).order("order_date", { ascending: false }).limit(200)) : [];
+  const rows = orders.length ? await scan("order_items", "*", { order_id: orders.map((o) => o.id) }) : [];
+  const [products, convs, salesRows] = await Promise.all([all("products"), all("product_unit_conversions"), salesFor(orders, rows)]);
+  const { sales, results, allocations } = compute(products, convs, salesRows, orders, rows);
+  return { orders, rawItems: rows, itemOrder: Object.fromEntries(rows.map((r) => [r.id, r.order_id])), items: results.map((i) => ({ ...i, reason: reason(i, sales) })), allocations };
 });
 
 export const POST = (req: Request) => handle(async (user) => {
