@@ -2,10 +2,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- data API order */
 import { useCallback, useEffect, useState } from "react";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
+import BrandLogo from "@/components/BrandLogo";
 import PageHeader from "@/components/PageHeader";
 import { norm } from "@/lib/order/engine";
 import { DateInput } from "./DateInput";
 import { OrderList } from "./OrderList";
+import { Pending } from "./Pending";
 import { Pick } from "./Pick";
 
 const api = async (url: string, body?: unknown) => {
@@ -76,12 +78,14 @@ export default function OrderPage() {
 
   const simpan = () => run(async () => {
     await api("orders", { ...form, rawMessage: blocks[0], items: lines.map((l) => ({ productId: l.productId, rawName: l.name, qty: l.qty, unit: l.unit })) });
-    // ingat koreksi supaya pesan berikutnya otomatis cocok
-    for (const l of lines) if (l.match.status !== "COCOK" && l.name) await api("master", { action: "alias", alias: l.name, productId: l.productId }).catch(() => {});
+    // ingat koreksi di latar belakang supaya layar tidak menunggu
     const head = blocks[0].match(/^\s*order\s+([^:\n]+)/i)?.[1]?.trim();
-    if (head) await api("master", { action: "customerAlias", alias: head, customerId: form.customerId }).catch(() => {});
+    void Promise.allSettled([
+      ...lines.filter((l) => l.match.status !== "COCOK" && l.name).map((l) => api("master", { action: "alias", alias: l.name, productId: l.productId })),
+      ...(head ? [api("master", { action: "customerAlias", alias: head, customerId: form.customerId })] : []),
+    ]);
     setHasil(null); setToko(form.customerId);
-    setLists(await api("master", { action: "lists" }));
+    setLists((l: any) => ({ ...l, orderToko: [...new Set([...l.orderToko, form.customerId])] }));
     setLines([]); setForm({ customerId: "", orderDate: form.orderDate, rawMessage: blocks.slice(1).join("\n") });
     if (blocks.length === 1) setTab("cek");
   }, "Order berhasil disimpan.");
@@ -102,7 +106,7 @@ export default function OrderPage() {
       <PageHeader crumb="Order" title="Order" sub={sync || msg}>
         <button className="btn-ghost" onClick={() => run(() => perbarui(true))}>↻ Perbarui data</button>
       </PageHeader>
-      <FilterPills id="order-tab" className="w-fit" value={tab} onChange={setTab} items={[{ key: "input", label: "Input Order" }, { key: "cek", label: "Cek Order" }]} />
+      <FilterPills id="order-tab" className="w-fit" value={tab} onChange={setTab} items={[{ key: "input", label: "Input Order" }, { key: "cek", label: "Cek Order" }, { key: "pending", label: "Belum Terpenuhi" }]} />
       {msg && <p className="text-sm text-slate-400">{msg}</p>}
 
       {lists && tab === "input" && (
@@ -117,6 +121,7 @@ export default function OrderPage() {
             {lines.map((l, n) => (
               <div key={n} className="space-y-2 border-t border-white/10 pt-3">
                 <p className="text-sm text-slate-400">“{l.raw ?? "baris baru"}” {l.productId ? "✓" : "⚠ pilih produknya"}</p>
+                {l.productId && <BrandLogo brand={produk(l.productId)?.brand ?? ""} size={28} />}
                 <Pick options={lists.products} value={l.productId} placeholder="Pilih produk" onPick={(productId) => edit(n, { productId, unit: l.unit ?? produk(productId)?.base_unit ?? null })} />
                 {!l.productId && l.match.suggestions.slice(0, 3).map((s: any) => <button key={s.id} className="btn-ghost mr-2" onClick={() => edit(n, { productId: s.id })}>{s.name}</button>)}
                 <div className="flex gap-2">
@@ -127,7 +132,7 @@ export default function OrderPage() {
             ))}
             <div className="flex flex-wrap gap-2">
               <button className="btn-ghost" onClick={() => setLines([...lines, { name: "", qty: null, unit: null, productId: "", match: { suggestions: [], status: "MANUAL" } }])}>+ Baris</button>
-              <button className="btn-ink" disabled={!form.customerId || !form.orderDate || lines.some((l) => !l.productId || !(l.qty > 0))} onClick={simpan}>Simpan order</button>
+              <button className="btn-ink" disabled={msg === "Memproses…" || !form.customerId || !form.orderDate || lines.some((l) => !l.productId || !(l.qty > 0))} onClick={simpan}>{msg === "Memproses…" ? "Menyimpan…" : "Simpan order"}</button>
             </div>
           </>}
         </section>
@@ -149,6 +154,7 @@ export default function OrderPage() {
         <h2 className="text-xl font-medium">{lists.customers.find((c: any) => c.id === toko)?.name}</h2>
         {hasil ? <OrderList items={items} data={{ ...hasil, products: lists.products }} send={(url, body) => run(async () => { await api(url, body); await find(toko); }, ({ delete: "Order dihapus.", cancel: "Order dibatalkan." } as Record<string, string>)[(body as { action: string }).action] ?? "Perubahan disimpan.")} /> : <p className="text-sm text-slate-400">Memuat order…</p>}
       </>}
+      {lists && tab === "pending" && <Pending lists={lists} versi={sync} />}
       {toast && (
         <div role="status" className={`fixed inset-x-4 bottom-28 z-[100] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.gagal ? "bg-rose-600" : "bg-emerald-600"}`}>
           <span>{toast.gagal ? "✕" : "✓"} {toast.text}</span>
