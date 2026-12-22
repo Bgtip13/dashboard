@@ -46,6 +46,10 @@ export const POST = (req: Request) => handle(async (user, admin) => {
   } else if (b.action === "toggle" && ["product_aliases", "customer_aliases", "product_unit_conversions"].includes(b.table)) {
     entity = b.table; id = b.id;
     ok(await db().from(b.table).update({ active: !!b.active }).eq("id", id).select("id"));
+  } else if (b.action === "bulkUnit" && UNIT_LIST.includes(b.unit)) {
+    // hanya mengisi yang kosong; produk satuan campur (wetfood) tidak disentuh
+    const done = ok(await db().from("products").update({ base_unit: b.unit }).is("base_unit", null).eq("mixed_unit", false).select("id").limit(5000));
+    entity = "products"; id = "bulk"; old = { jumlah: done.length };
   } else throw new Error("Aksi tidak dikenal.");
   ok(await db().from("audit_logs").insert({ entity_type: entity, entity_id: id, action: b.action, old_value: old, new_value: b, user_id: user }).select("id"));
   if (admin) await persist(user);
