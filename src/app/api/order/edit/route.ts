@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { toSales } from "@/lib/order/compute";
 import { priceAt } from "@/lib/order/engine";
 import { persist } from "@/lib/order/persist";
@@ -43,6 +44,6 @@ export const POST = (req: Request) => handle(async (user) => {
     const removed = before.filter((x) => !lines.some((l) => l.id === x.id)).map((x) => x.id);
     if (removed.length) ok(await db().from("order_items").delete().in("id", removed).select("id"));
   }
-  await persist(user);
+  after(() => persist(user).catch((e) => console.error("Hitung ulang gagal", e)));
   return { id: order.id };
 }, true);
