@@ -7,6 +7,7 @@ import PageHeader from "@/components/PageHeader";
 import { norm } from "@/lib/order/engine";
 import { DateInput } from "./DateInput";
 import { OrderList } from "./OrderList";
+import { AreaFilter, diArea } from "./Nilai";
 import { Pending } from "./Pending";
 import { Pick } from "./Pick";
 
@@ -34,6 +35,7 @@ export default function OrderPage() {
   }, [toast]);
   const [cari, setCari] = useState("");
   const [toko, setToko] = useState("");
+  const [area, setArea] = useState("");
   const [hasil, setHasil] = useState<any>(null);
   const [form, setForm] = useState({ customerId: "", orderDate: today(), rawMessage: "" });
   const [lines, setLines] = useState<any[]>([]);
@@ -93,7 +95,7 @@ export default function OrderPage() {
   // semua kata yang diketik harus ada di nama toko, urutan bebas
   const kata = norm(cari).split(" ").filter(Boolean);
   const punya = new Set<string>(lists?.orderToko ?? []);
-  const cocok: any[] = (lists?.customers ?? []).filter((c: any) => kata.length ? kata.every((k) => norm(c.name).includes(k)) : punya.has(c.id))
+  const cocok: any[] = (lists?.customers ?? []).filter((c: any) => kata.length > 0 && diArea(c, area) && kata.every((k) => norm(c.name).includes(k)))
     .sort((a: any, b: any) => Number(punya.has(b.id)) - Number(punya.has(a.id)) || a.name.localeCompare(b.name));
 
   const items = (hasil?.items ?? []).map((i: any) => {
@@ -102,18 +104,20 @@ export default function OrderPage() {
   });
 
   return (
-    <div className="page-redesign module-workspace relative space-y-6 py-5 sm:py-7">
+    <div className="page-redesign module-workspace relative mx-auto max-w-3xl space-y-4 py-4 sm:py-6">
       <PageHeader crumb="Order" title="Order" sub={sync || msg}>
         <button className="btn-ghost" onClick={() => run(() => perbarui(true))}>↻ Perbarui data</button>
       </PageHeader>
-      <FilterPills id="order-tab" className="w-fit" value={tab} onChange={setTab} items={[{ key: "input", label: "Input Order" }, { key: "cek", label: "Cek Order" }, { key: "pending", label: "Belum Terpenuhi" }]} />
+      <FilterPills id="order-tab" size="sm" className="w-full [&>*]:flex-1 [&>*]:justify-center" value={tab} onChange={setTab} items={[{ key: "input", label: "Input Order" }, { key: "cek", label: "Cek Order" }, { key: "pending", label: "Pending" }]} />
       {msg && <p className="text-sm text-slate-400">{msg}</p>}
 
       {lists && tab === "input" && (
         <section className={card}>
+          <p className="text-sm font-semibold">1. Tempel pesan</p>
           <textarea className={`${field} !h-44 w-full py-3`} placeholder={"Tempel pesan WhatsApp di sini\nOrder Nama Toko:\nBolt ikan 10 pcs"} value={form.rawMessage} onChange={(e) => { setForm({ ...form, rawMessage: e.target.value }); setLines([]); }} />
           <button className="btn-ink" disabled={!form.rawMessage.trim()} onClick={analisis}>Rapikan otomatis</button>
           {lines.length > 0 && <>
+            <p className="border-t border-white/10 pt-3 text-sm font-semibold">2. Periksa {lines.length} barang lalu simpan</p>
             <div className="flex flex-wrap gap-2">
               <Pick options={lists.customers} value={form.customerId} placeholder="Pilih toko" onPick={(customerId) => setForm((f) => ({ ...f, customerId }))} />
               <DateInput value={form.orderDate} onChange={(orderDate) => setForm((f) => ({ ...f, orderDate }))} />
@@ -140,7 +144,8 @@ export default function OrderPage() {
 
       {lists && tab === "cek" && !toko && <>
         <FilterSearch className="w-full" value={cari} onChange={setCari} placeholder="🔍 Ketik nama toko…" />
-        {cocok.length === 0 && <p className="text-center text-sm text-slate-400">{kata.length ? "Toko tidak ditemukan." : "Belum ada order. Ketik nama toko untuk mencari."}</p>}
+        <AreaFilter id="area-cek" customers={lists.customers} value={area} onChange={setArea} />
+        {cocok.length === 0 && <p className="text-center text-sm text-slate-400">{kata.length ? "Toko tidak ditemukan." : "Ketik nama toko untuk mencari."}</p>}
         <div className="space-y-2">
           {cocok.slice(0, 30).map((c) => (
             <button key={c.id} className="flex w-full justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left" onClick={() => { setHasil(null); setToko(c.id); }}>

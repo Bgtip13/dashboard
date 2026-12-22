@@ -3,6 +3,7 @@
 import { useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import { DateInput, tgl } from "./DateInput";
+import { Nominal } from "./Nilai";
 import { Pick } from "./Pick";
 
 export const STATUS: Record<string, [string, string]> = {
@@ -33,7 +34,9 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
             <button className="block w-full text-left" aria-expanded={buka === o.id} onClick={() => setBuka(buka === o.id ? "" : o.id)}>
               <span className="flex justify-between gap-2"><span className="font-medium">Order {tgl(o.order_date)}</span><span>{buka === o.id ? "▴" : "▾"}</span></span>
               <span className="block text-xs text-slate-400">{o.order_number}</span>
+              <span className="my-2 block h-1.5 overflow-hidden rounded-full bg-slate-500/20"><span className="block h-full bg-emerald-500" style={{ width: `${(g.filter((i) => i.status === "FULFILLED").length / g.length) * 100}%` }} /></span>
               <span className="block text-sm">{o.status === "CANCELLED" ? "Dibatalkan" : `${g.filter((i) => i.status === "FULFILLED").length} dari ${g.length} produk terpenuhi`}</span>
+              <Nominal items={g} />
             </button>
             {buka !== o.id ? null : draft?.orderId === o.id ? (
               <div className="space-y-2">
@@ -55,9 +58,10 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
             ) : (
               <>
                 {g.map((i) => (
-                  <div key={i.id} className="border-t border-white/10 pt-2 text-sm">
+                  <div key={i.id} className="border-t border-white/10 pt-3 text-sm">
                     <div className="flex justify-between gap-2"><span className="flex items-center gap-2"><BrandLogo brand={data.products.find((p: any) => p.id === i.productId)?.brand ?? ""} size={24} />{i.produk}</span><span className={`h-fit whitespace-nowrap rounded-full px-2 text-xs ${STATUS[i.status]?.[1]}`}>{STATUS[i.status]?.[0] ?? i.status}</span></div>
-                    <p className="text-xs text-slate-400">Order {i.qty} · Terkirim {i.fulfilled} · Sisa {i.pending} · {i.price == null ? "harga belum ada" : rp(i.price)}{i.lost ? ` · potensi ${rp(i.lost)}` : ""}</p>
+                    <div className="my-2 grid grid-cols-3 gap-2 text-center">{([["Order", i.qty], ["Terkirim", i.fulfilled], ["Sisa", i.pending]] as const).map(([k, v]) => <div key={k} className="rounded-xl bg-slate-500/10 py-1"><p className="text-[11px] text-slate-400">{k}</p><p className="font-semibold tabular-nums">{v}</p></div>)}</div>
+                    <p className="text-xs text-slate-400">{i.price == null ? "Harga belum ada" : `Harga ${rp(i.price)}`}{i.price != null && i.pending > 0 ? ` · belum terpenuhi ${rp(i.price * i.pending)}` : ""}</p>
                     {i.reason && <p className="mt-1 text-xs text-amber-600">⚠ {i.reason}</p>}
                     {data.allocations.some((a: any) => a.itemId === i.id) && <p className="text-xs text-slate-400">Realisasi: {data.allocations.filter((a: any) => a.itemId === i.id).map((a: any) => `${tgl(a.date)} (${a.qty})`).join(", ")}</p>}
                   </div>
@@ -73,10 +77,10 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
         );
       })}
       </div>
-      <div className="flex items-center justify-center gap-3 text-sm">
+      {pages > 1 && <div className="flex items-center justify-center gap-3 text-sm">
         <button className={btn} disabled={now === 0} onClick={() => setPage(now - 1)}>←</button>{now + 1}/{pages} · {groups.length} order
         <button className={btn} disabled={now === pages - 1} onClick={() => setPage(now + 1)}>→</button>
-      </div>
+      </div>}
     </div>
   );
 }

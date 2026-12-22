@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
 import { norm } from "@/lib/order/engine";
+import { AreaFilter, diArea, Nominal, rp } from "./Nilai";
 import { tgl } from "./DateInput";
 
 const box = "rounded-2xl border border-white/10 bg-white/[0.04] p-4";
@@ -17,7 +18,7 @@ const group = (a: any[], k: string) => {
   return [...g.values()].sort((x, y) => sisa(y) - sisa(x));
 };
 
-function Lipat({ judul, info, children }: { judul: React.ReactNode; info: string; children: React.ReactNode }) {
+function Lipat({ judul, info, children }: { judul: React.ReactNode; info: React.ReactNode; children: React.ReactNode }) {
   const [buka, setBuka] = useState(false);
   return (
     <div className={box}>
@@ -43,6 +44,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
   const [galat, setGalat] = useState("");
   const [mode, setMode] = useState("toko");
   const [cari, setCari] = useState("");
+  const [area, setArea] = useState("");
   useEffect(() => {
     let aktif = true;
     fetch("/api/order/orders?pending=1").then(async (r) => {
@@ -61,29 +63,37 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
     const o = order.get(data.itemOrder[i.id]);
     return { ...i, brand: lists.products.find((p: any) => p.id === i.productId)?.brand ?? "", oid: o.id, o, toko: toko.get(i.customerId) ?? "?", barang: barang.get(i.productId) ?? "?" };
   });
-  const tampil = items.filter((i: any) => norm(cari).split(" ").every((k) => norm(`${i.toko} ${i.barang}`).includes(k)));
-  const ringkas = [["Order belum terpenuhi", unik(tampil, "oid")], ["Toko", unik(tampil, "toko")], ["Jenis barang", unik(tampil, "barang")], ["Total qty sisa", sisa(tampil)]] as const;
+  const toko_ = new Map<string, any>(lists.customers.map((c: any) => [c.id, c]));
+  const tampil = items.filter((i: any) => i.pending > 0 && diArea(toko_.get(i.customerId), area) && norm(cari).split(" ").every((k) => norm(`${i.toko} ${i.barang}`).includes(k)));
+  const ringkas = [["Order", unik(tampil, "oid")], ["Toko", unik(tampil, "toko")], ["Barang", unik(tampil, "barang")], ["Qty sisa", sisa(tampil)]] as const;
+  const nilai = (a: any[]) => rp(a.reduce((s, i) => s + (i.price ?? 0) * i.pending, 0));
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{ringkas.map(([k, v]) => <div key={k} className={box}><p className="lbl">{k}</p><p className="text-2xl font-semibold tabular-nums">{n(v)}</p></div>)}</div>
-      <FilterPills id="pending-mode" className="w-fit" value={mode} onChange={setMode} items={[{ key: "toko", label: "Per Toko" }, { key: "barang", label: "Per Barang" }]} />
+      <div className={box}>
+        <p className="lbl">Nominal belum terpenuhi</p><p className="text-2xl font-semibold tabular-nums">{nilai(tampil)}</p>
+        <div className="mt-3 grid grid-cols-4 gap-2 text-center">{ringkas.map(([k, v]) => <div key={k} className="rounded-xl bg-slate-500/10 py-1.5"><p className="text-base font-semibold tabular-nums">{n(v)}</p><p className="text-[11px] text-slate-400">{k}</p></div>)}</div>
+      </div>
       <FilterSearch className="w-full" value={cari} onChange={setCari} placeholder="🔍 Cari toko atau barang…" />
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterPills id="pending-mode" size="sm" className="w-fit" value={mode} onChange={setMode} items={[{ key: "toko", label: "Per Toko" }, { key: "barang", label: "Per Barang" }]} />
+        <AreaFilter id="area-pending" customers={lists.customers} value={area} onChange={setArea} />
+      </div>
       {!tampil.length && <p className="text-center text-sm text-slate-400">Tidak ada order yang belum terpenuhi.</p>}
       {mode === "toko"
         ? group(tampil, "toko").map((t) => (
-          <Lipat key={t[0].customerId} judul={t[0].toko} info={`${unik(t, "oid")} order · ${unik(t, "barang")} barang · sisa ${n(sisa(t))}`}>
+          <Lipat key={t[0].customerId} judul={t[0].toko} info={`${unik(t, "oid")} order · ${unik(t, "barang")} barang · sisa ${n(sisa(t))} · ${nilai(t)}`}>
             {group(t, "oid").map((o) => (
-              <Lipat key={o[0].oid} judul={`Order ${tgl(o[0].o.order_date)}`} info={`${o[0].o.order_number} · ${o.length} barang · sisa ${n(sisa(o))}`}>
+              <Lipat key={o[0].oid} judul={`Order ${tgl(o[0].o.order_date)}`} info={<>{o[0].o.order_number} · {o.length} barang · sisa {n(sisa(o))}<Nominal items={items.filter((i: any) => i.oid === o[0].oid)} /></>}>
                 {o.map((i) => <Rincian key={i.id} judul={<Logo brand={i.brand} teks={i.barang} />} i={i} />)}
               </Lipat>
             ))}
           </Lipat>
         ))
         : group(tampil, "barang").map((b) => (
-          <Lipat key={b[0].productId} judul={<Logo brand={b[0].brand} teks={b[0].barang} />} info={`${unik(b, "toko")} toko · sisa ${n(sisa(b))}`}>
+          <Lipat key={b[0].productId} judul={<Logo brand={b[0].brand} teks={b[0].barang} />} info={`${unik(b, "toko")} toko · sisa ${n(sisa(b))} · ${nilai(b)}`}>
             {group(b, "toko").map((t) => (
-              <Lipat key={t[0].customerId} judul={t[0].toko} info={`sisa ${n(sisa(t))} dari ${unik(t, "oid")} order`}>
+              <Lipat key={t[0].customerId} judul={t[0].toko} info={`sisa ${n(sisa(t))} dari ${unik(t, "oid")} order · ${nilai(t)}`}>
                 {t.map((i) => <Rincian key={i.id} judul={`Order ${tgl(i.o.order_date)} · ${i.o.order_number}`} i={i} />)}
               </Lipat>
             ))}
