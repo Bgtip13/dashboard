@@ -15,6 +15,7 @@ const ICONS: Record<string, React.ReactNode> = {
   mingguan: (<><path d="M4 20V11M10 20V5M16 20v-7M21 20H3" /><path d="M4 7l5-3 5 4 6-4" /></>),
   dap: (<><path d="M4 9.5 5.6 4h12.8L20 9.5" /><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0" /><path d="M5.5 12.5V20h13v-7.5M10 20v-4.5h4V20" /></>),
   produk: (<><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" /><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" /></>),
+  order: (<><path d="M5 4h14v17H5Z" /><path d="M9 2.5h6v3H9ZM8.5 11l2 2 4-4M8.5 17h7" /></>),
   catatan: (<><path d="M6 3.5h9l4 4V20.5H6Z" /><path d="M15 3.5v4h4M9 12h7M9 15.5h7" /></>),
   pengguna: (<><circle cx="9" cy="8.5" r="3.4" /><path d="M2.8 20c0-3.6 2.8-6 6.2-6s6.2 2.4 6.2 6" /><path d="M16.5 5.4a3.2 3.2 0 0 1 0 6M18 14.2c2.2.6 3.4 2.6 3.4 5.8" /></>),
   kunci: (<><circle cx="8" cy="15" r="4" /><path d="M10.8 12.2 20 3M16.5 6.5 19 9M13.5 9.5l2 2" /></>),
