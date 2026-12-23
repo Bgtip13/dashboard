@@ -53,6 +53,17 @@ export async function scan(table: string, columns = "*", where: Record<string, s
   }
 }
 
+/** Urutan mengikuti indeks (customer_id, product_id, transaction_date) supaya tidak menyisir seluruh tabel. */
+async function salesPage(customer: string, products: string[]) {
+  const out: Record<string, any>[] = [];
+  for (let from = 0; ; from += 1000) {
+    const page = ok(await db().from("sales_source_rows").select("*").eq("customer_id", customer).in("product_id", products)
+      .order("product_id").order("transaction_date").order("id").range(from, from + 999));
+    out.push(...page);
+    if (page.length < 1000) return out;
+  }
+}
+
 /** Hanya penjualan toko + produk yang ada di order, bukan seluruh riwayat. */
 export async function salesFor(orders: Record<string, any>[], items: Record<string, any>[]) {
   const customerOf = new Map(orders.map((o) => [o.id, o.customer_id]));
@@ -65,7 +76,7 @@ export async function salesFor(orders: Record<string, any>[], items: Record<stri
   for (let i = 0; i < list.length; i += 5) {
     const part = await Promise.all(list.slice(i, i + 5).map(async ([c, ids]) => {
       const products = [...ids], rows: Record<string, any>[] = [];
-      for (let j = 0; j < products.length; j += 100) rows.push(...(await scan("sales_source_rows", "*", { customer_id: [c], product_id: products.slice(j, j + 100) })));
+      for (let j = 0; j < products.length; j += 100) rows.push(...(await salesPage(c, products.slice(j, j + 100))));
       return rows;
     }));
     out.push(...part.flat());
