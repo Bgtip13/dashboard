@@ -71,7 +71,7 @@ export default function DataTable<T>({
       )}
 
       <div className="tbl-scroll">
-        <table className={`w-full ${fixed ? "table-fixed" : ""} ${compact ? "text-[0.8rem] leading-snug" : "text-base"}`}>
+        <table className={`m-cards w-full ${fixed ? "table-fixed" : ""} ${compact ? "text-[0.8rem] leading-snug" : "text-base"}`}>
           {fixed && (
             <colgroup>
               {columns.map((c) => <col key={c.key} style={{ width: c.width }} />)}
@@ -102,7 +102,7 @@ export default function DataTable<T>({
             {sorted.map((row, i) => {
               const cls = `${compact ? "" : "border-b border-white/5"} transition-colors hover:bg-white/5 ${clickable} ${rowClassName?.(row, i) ?? ""}`;
               const cells = columns.map((c) => (
-                <td key={c.key} className={`${pad} ${alignCls(c)} ${c.numeric ? "tabular-nums" : ""}`}>
+                <td key={c.key} data-label={typeof c.header === "string" ? c.header : ""} className={`${pad} ${alignCls(c)} ${c.numeric ? "tabular-nums" : ""}`}>
                   {c.cell(row, i)}
                 </td>
               ));

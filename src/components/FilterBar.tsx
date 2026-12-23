@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 /** Pembungkus baris filter — satu gaya di semua halaman */
 export function FilterBar({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[1.6rem] border border-white/10 bg-white/[0.03] p-4 ${className}`}>
+    <div className={`m-filter flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[1.6rem] border border-white/10 bg-white/[0.03] p-4 ${className}`}>
       {children}
     </div>
   );
@@ -16,7 +16,7 @@ export function FilterGroup({ label, children, grow = false }: {
   label?: string; children: React.ReactNode; grow?: boolean;
 }) {
   return (
-    <div className={`flex min-w-0 items-center gap-2 ${grow ? "flex-1" : ""}`}>
+    <div className={`m-fgroup flex min-w-0 items-center gap-2 ${grow ? "flex-1" : ""}`}>
       {label && <span className="shrink-0 text-[0.75rem] uppercase tracking-wider text-slate-500">{label}</span>}
       {children}
     </div>
@@ -43,7 +43,7 @@ export function FilterPills<T extends string>({
 }) {
   const pad = size === "sm" ? "px-4 py-2 text-sm" : "px-5 py-2 text-base";
   return (
-    <div className={`flex flex-wrap items-center gap-1 rounded-full border border-white/10 bg-white/5 p-1 ${className}`}>
+    <div className={`m-pills flex flex-wrap items-center gap-1 rounded-full border border-white/10 bg-white/5 p-1 ${className}`}>
       {items.map((it) => {
         const active = it.key === value;
         return (
