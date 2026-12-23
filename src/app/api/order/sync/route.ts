@@ -16,7 +16,7 @@ export const POST = () => handle(async (user) => {
   const started = new Date().toISOString();
   const master = async (table: string, items: Map<string, object>) => {
     const list = [...items.values()];
-    for (let i = 0; i < list.length; i += 500) ok(await db().from(table).upsert(list.slice(i, i + 500), { onConflict: "name", ignoreDuplicates: true }).select("id"));
+    for (let i = 0; i < list.length; i += 500) ok(await db().from(table).upsert(list.slice(i, i + 500), { onConflict: "name" }).select("id"));
     return new Map((await all(table)).map((x) => [x.name as string, x.id as string]));
   };
   const cust = await master("customers", new Map(rows.filter((r) => r.pelanggan).map((r) => [r.pelanggan, { name: r.pelanggan, area: r.area, kabupaten: r.kabupaten, kecamatan: r.kecamatan }])));
