@@ -29,8 +29,7 @@ export const GET = (req: Request) => handle(async () => {
   const id = new URL(req.url).searchParams.get("id") ?? "";
   const orders = id ? ok(await db().from("orders").select("*").eq("customer_id", id).order("order_date", { ascending: false }).limit(200)) : [];
   const rows = orders.length ? await scan("order_items", "*", { order_id: orders.map((o) => o.id) }) : [];
-  const [products, convs, salesRows] = await Promise.all([all("products"), all("product_unit_conversions"), salesFor(orders, rows)]);
-  const { sales, results, allocations } = compute(products, convs, salesRows, orders, rows);
+  const { sales, results, allocations } = compute([], [], await salesFor(orders, rows), orders, rows);
   return { orders, rawItems: rows, itemOrder: Object.fromEntries(rows.map((r) => [r.id, r.order_id])), items: results.map((i) => ({ ...i, reason: reason(i, sales) })), allocations };
 });
 
