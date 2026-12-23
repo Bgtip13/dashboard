@@ -58,7 +58,7 @@ export default function OrderPage() {
   }, [perbarui]);
   useEffect(() => {
     let aktif = true; // jawaban lama diabaikan bila toko sudah berganti
-    if (toko) api(`orders?id=${toko}`).then((r) => { if (aktif) setHasil(r); }).catch((e) => setMsg(e.message));
+    if (toko) api(`orders?id=${toko}`).then((r) => { if (aktif) setHasil(r); }).catch((e) => { if (aktif) setToast({ text: `Gagal memuat order: ${e.message}. Pilih toko lagi.`, gagal: true }); });
     return () => { aktif = false; };
   }, [toko, sync]);
 
