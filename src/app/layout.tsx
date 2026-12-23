@@ -4,6 +4,7 @@ import ShellMain from "@/components/ShellMain";
 import Asisten from "@/components/Asisten";
 import ShellGate from "@/components/ShellGate";
 import "./globals.css";
+import "./mobile.css";
 
 export const metadata = { title: "PCP Dashboard" };
 export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" as const };
