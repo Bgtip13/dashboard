@@ -4,7 +4,7 @@ import { useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import { DateInput, tgl } from "./DateInput";
 import { Nominal } from "./Nilai";
-import { Pick } from "./Pick";
+import { ProductPicker } from "./ProductPicker";
 
 export const STATUS: Record<string, [string, string]> = {
   WAITING: ["Belum terpenuhi", "bg-amber-500/20"], PARTIAL: ["Terpenuhi sebagian", "bg-sky-500/20"], FULFILLED: ["Terpenuhi", "bg-emerald-500/20"],
@@ -44,7 +44,7 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
                 <input className={field} placeholder="Catatan" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
                 {draft.items.map((l: any, n: number) => (
                   <div key={l.id ?? n} className="flex flex-wrap gap-2">
-                    <Pick options={data.products} value={l.productId} placeholder="Ketik nama produk" onPick={(productId) => edit(n, { productId })} />
+                    <div className="w-full"><ProductPicker products={data.products} raw={data.rawItems.find((r: any) => r.id === l.id)?.raw_product_name ?? ""} value={l.productId} onPick={(productId) => edit(n, { productId })} /></div>
                     <input type="number" min="0" className={`${field} w-20`} value={l.qty || ""} onChange={(e) => edit(n, { qty: Number(e.target.value) })} />
                     <button className={btn} onClick={() => setDraft({ ...draft, items: draft.items.filter((_: any, i: number) => i !== n) })}>Hapus item</button>
                   </div>

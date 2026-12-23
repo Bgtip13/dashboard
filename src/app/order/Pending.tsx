@@ -32,6 +32,13 @@ function Lipat({ judul, info, children }: { judul: React.ReactNode; info: React.
 
 const Logo = ({ brand, teks }: { brand: string; teks: string }) => <span className="flex items-center gap-2"><BrandLogo brand={brand} size={24} />{teks}</span>;
 
+/** Tingkat brand sebelum rincian barang. */
+const PerBrand = ({ a, children }: { a: any[]; children: (isi: any[]) => React.ReactNode }) => group(a, "brandNama").map((b) => (
+  <Lipat key={b[0].brandNama} judul={<Logo brand={b[0].brand} teks={b[0].brandNama} />} info={`${unik(b, "productId")} barang · sisa ${n(sisa(b))} · ${rp(b.reduce((s, i) => s + (i.price ?? 0) * i.pending, 0))}`}>
+    {children(b)}
+  </Lipat>
+));
+
 const Rincian = ({ judul, i }: { judul: React.ReactNode; i: any }) => (
   <div className="border-t border-white/10 pt-2 text-sm">
     <div>{judul}</div>
@@ -61,7 +68,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
   const toko = nama(lists.customers), barang = nama(lists.products), order = new Map<string, any>(data.orders.map((o: any) => [o.id, o]));
   const items = data.items.map((i: any) => {
     const o = order.get(data.itemOrder[i.id]);
-    return { ...i, brand: lists.products.find((p: any) => p.id === i.productId)?.brand ?? "", oid: o.id, o, toko: toko.get(i.customerId) ?? "?", barang: barang.get(i.productId) ?? "?" };
+    return { ...i, brand: lists.products.find((p: any) => p.id === i.productId)?.brand ?? "", oid: o.id, brandNama: lists.products.find((p: any) => p.id === i.productId)?.brand || "Tanpa brand", o, toko: toko.get(i.customerId) ?? "?", barang: barang.get(i.productId) ?? "?" };
   });
   const toko_ = new Map<string, any>(lists.customers.map((c: any) => [c.id, c]));
   const tampil = items.filter((i: any) => i.pending > 0 && diArea(toko_.get(i.customerId), area) && norm(cari).split(" ").every((k) => norm(`${i.toko} ${i.barang}`).includes(k)));
@@ -85,20 +92,20 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
           <Lipat key={t[0].customerId} judul={t[0].toko} info={`${unik(t, "oid")} order · ${unik(t, "barang")} barang · sisa ${n(sisa(t))} · ${nilai(t)}`}>
             {group(t, "oid").map((o) => (
               <Lipat key={o[0].oid} judul={`Order ${tgl(o[0].o.order_date)}`} info={<>{o[0].o.order_number} · {o.length} barang · sisa {n(sisa(o))}<Nominal items={items.filter((i: any) => i.oid === o[0].oid)} /></>}>
-                {o.map((i) => <Rincian key={i.id} judul={<Logo brand={i.brand} teks={i.barang} />} i={i} />)}
+                <PerBrand a={o}>{(isi) => isi.map((i) => <Rincian key={i.id} judul={i.barang} i={i} />)}</PerBrand>
               </Lipat>
             ))}
           </Lipat>
         ))
-        : group(tampil, "barang").map((b) => (
-          <Lipat key={b[0].productId} judul={<Logo brand={b[0].brand} teks={b[0].barang} />} info={`${unik(b, "toko")} toko · sisa ${n(sisa(b))} · ${nilai(b)}`}>
-            {group(b, "toko").map((t) => (
+        : <PerBrand a={tampil}>{(isi) => group(isi, "productId").map((b) => (
+          <Lipat key={b[0].productId} judul={b[0].barang} info={`${unik(b, "toko")} toko · sisa ${n(sisa(b))} · ${nilai(b)}`}>
+            {group(b, "customerId").map((t) => (
               <Lipat key={t[0].customerId} judul={t[0].toko} info={`sisa ${n(sisa(t))} dari ${unik(t, "oid")} order · ${nilai(t)}`}>
                 {t.map((i) => <Rincian key={i.id} judul={`Order ${tgl(i.o.order_date)} · ${i.o.order_number}`} i={i} />)}
               </Lipat>
             ))}
           </Lipat>
-        ))}
+        ))}</PerBrand>}
     </div>
   );
 }
