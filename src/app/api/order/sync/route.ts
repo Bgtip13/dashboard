@@ -1,6 +1,7 @@
 import { fetchProdukSemuaBulan } from "@/lib/produk";
 import { toUnit } from "@/lib/order/engine";
 import { persist } from "@/lib/order/persist";
+import { pencariToko } from "@/lib/order/toko";
 import { all, db, handle, ok, scan } from "@/lib/order/server";
 
 export const maxDuration = 300;
@@ -19,7 +20,10 @@ export const POST = () => handle(async (user) => {
     for (let i = 0; i < list.length; i += 500) ok(await db().from(table).upsert(list.slice(i, i + 500), { onConflict: "name" }).select("id"));
     return new Map((await all(table)).map((x) => [x.name as string, x.id as string]));
   };
-  const cust = await master("customers", new Map(rows.filter((r) => r.pelanggan).map((r) => [r.pelanggan, { name: r.pelanggan, area: r.area, kabupaten: r.kabupaten, kecamatan: r.kecamatan }])));
+  const semuaToko = await master("customers", new Map(rows.filter((r) => r.pelanggan).map((r) => [r.pelanggan, { name: r.pelanggan, area: r.area, kabupaten: r.kabupaten, kecamatan: r.kecamatan }])));
+  // nama di penjualan yang beda huruf/tanda baca tetap masuk ke toko yang sama
+  const temu = pencariToko([...semuaToko].map(([name, id]) => ({ name, id })));
+  const cust = new Map(rows.map((r) => [r.pelanggan, temu(r.pelanggan)?.id as string | undefined]));
   const prod = await master("products", new Map(rows.filter((r) => r.barang).map((r) => [r.barang, { name: r.barang, brand: r.brand }])));
 
   const wet = [...new Set(rows.filter((r) => /wet|pouch|\bcan\b/i.test(r.kategori)).map((r) => prod.get(r.barang)!))];
