@@ -79,8 +79,25 @@ export function reconcile(items: Item[], sales: Sale[]) {
     }
     const status = it.cancelled ? "CANCELLED" : !it.customerId ? "CUSTOMER_REVIEW" : !it.productId ? "PRODUCT_REVIEW"
       : unitProblem ? "UNIT_REVIEW" : pending === 0 ? "FULFILLED" : pending < it.qty ? "PARTIAL" : "WAITING";
-    return { ...it, fulfilled: round(it.qty - pending), pending, status };
+    return { ...it, qtyAwal: undefined as number | undefined, fulfilled: round(it.qty - pending), pending, status };
   });
+  // penjualan lebih besar dari order: order mengikuti qty penjualan pada tanggal pemenuhannya
+  for (const r of results) {
+    if (r.status !== "FULFILLED") continue;
+    const milik = allocations.filter((a) => a.itemId === r.id);
+    const akhir = milik.reduce((d, a) => (a.date > d ? a.date : d), "");
+    for (const s of unique) {
+      const q = left.get(s.id)!;
+      if (q <= 0 || s.date !== akhir || !same(s, r) || s.unit !== r.unit) continue;
+      left.set(s.id, 0);
+      const ada = milik.find((a) => a.saleId === s.id), nilai = (s.amount / s.qty) * q;
+      if (ada) { ada.qty = round(ada.qty + q); ada.amount += nilai; }
+      else allocations.push({ itemId: r.id, saleId: s.id, date: s.date, qty: q, amount: nilai });
+      r.qtyAwal ??= r.qty;
+      r.qty = round(r.qty + q);
+      r.fulfilled = round(r.fulfilled + q);
+    }
+  }
   return { results, allocations };
 }
 
