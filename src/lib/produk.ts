@@ -170,21 +170,27 @@ function toRows(csv: string, label: string): ProdukRow[] {
  * dengannya dianggap tidak ada. Akibatnya tab pertama di spreadsheet jangan tab bulan.
  */
 export async function fetchProdukSemuaBulan(): Promise<ProdukSemua> {
+  return fetchProdukBulan();
+}
+
+export async function fetchProdukBulan(pilih?: number[]): Promise<ProdukSemua> {
   if (!SHEET_ID) throw new Error("NEXT_PUBLIC_SHEET_PRODUK_ID belum diisi (ID spreadsheet)");
   const now = new Date();
   const tahun = now.getFullYear();
   // Bulan yang belum tiba tidak perlu diminta ke Google (hemat permintaan & waktu tunggu).
   // Sidik jari + semua bulan berjalan diambil BERSAMAAN, bukan berurutan.
-  const bulanDiminta = NAMA_BULAN.slice(0, now.getMonth() + 1);
+  const diminta = NAMA_BULAN.map((_, i) => i).filter((i) => (pilih ? pilih.includes(i) : i <= now.getMonth()));
+  const bulanDiminta = diminta.map((i) => NAMA_BULAN[i]);
   const [palsu, hasilAda] = await Promise.all([
     getCsvText("__tab_tidak_ada__"),
     paralel(bulanDiminta, 6, getCsvText),
   ]);
-  const hasil: Ambil[] = NAMA_BULAN.map((_, i) => hasilAda[i] ?? { text: null, status: "belum tiba" });
+  const hasil: Ambil[] = NAMA_BULAN.map((_, i) => hasilAda[diminta.indexOf(i)] ?? { text: null, status: "belum tiba" });
 
   const bulan: ProdukBulanData[] = [];
   const catatan: string[] = [];
   NAMA_BULAN.forEach((nama, i) => {
+    if (pilih && !pilih.includes(i)) return;
     const { text, status } = hasil[i];
     let alasan = "";
     if (!text) alasan = `gagal dibaca (${status})`;

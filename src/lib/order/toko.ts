@@ -10,8 +10,8 @@ async function bacaMaster() {
   if (cache && Date.now() - cache.at < 60_000) return cache.data;
   const id = (process.env.NEXT_PUBLIC_SHEET_TOKO_ID || process.env.NEXT_PUBLIC_SHEET_PRODUK_ID || "").trim();
   if (!id) throw new Error("ID spreadsheet belum diisi.");
-  const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent("MASTER TOKO")}&_=${Date.now()}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Tab MASTER TOKO tidak terbaca (HTTP ${res.status}).`);
+  const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=0&sheet=${"MASTER_TOKO"}&_=${Date.now()}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Tab MASTER_TOKO tidak terbaca (HTTP ${res.status}).`);
   const data = parseToko(parseCsv(await res.text()) as string[][]);
   cache = { at: Date.now(), data };
   return data;
@@ -24,7 +24,7 @@ export function pencariToko(rows: Record<string, any>[]) {
   return (name: string) => persis.get(name) ?? mirip.get(norm(name));
 }
 
-/** Daftar toko = isi MASTER TOKO, ditambah toko lama yang sudah punya order. */
+/** Daftar toko = isi MASTER_TOKO, ditambah toko lama yang sudah punya order. */
 export async function daftarToko(orderToko: string[]) {
   let rows = await all("customers");
   try {
