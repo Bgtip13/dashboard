@@ -53,7 +53,7 @@ export default function OrderPage() {
     setLists(await api("master", { action: "lists" }));
   }, []);
   useEffect(() => {
-    api("master", { action: "lists" }).then((l) => { setLists(l); setMsg(""); }).catch((e) => setMsg(e.message));
+    api("master", { action: "lists" }).then((l) => { setLists(l); setMsg(""); if (l.masterError) setToast({ text: l.masterError, gagal: true }); }).catch((e) => setMsg(e.message));
     Promise.resolve().then(() => perbarui(false)).catch((e) => { setSync("Gagal memperbarui data"); setToast({ text: `Gagal sinkron: ${e.message}`, gagal: true }); });
   }, [perbarui]);
   useEffect(() => {
