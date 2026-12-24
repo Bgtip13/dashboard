@@ -1,17 +1,15 @@
 import { matchName, norm, parseMessage, UNIT_LIST } from "@/lib/order/engine";
 import { persist } from "@/lib/order/persist";
+import { daftarToko } from "@/lib/order/toko";
 import { all, db, handle, ok } from "@/lib/order/server";
 
 /** action: parse | alias | unit */
 export const POST = (req: Request) => handle(async (user, admin) => {
   const b = await req.json();
   if (b.action === "lists") {
-    const [products, customers] = await Promise.all([all("products"), all("customers")]);
-    const ca = await all("customer_aliases");
-    const [productAliases, conversions] = await Promise.all([all("product_aliases"), all("product_unit_conversions")]);
-    const bad = ok(await db().from("sales_source_rows").select("id").eq("active", true).is("transaction_date", null).limit(1000));
-    const orderToko = [...new Set((await all("orders")).map((o) => o.customer_id))];
-    return { orderToko, badDates: bad.length, products, customers, productAliases, conversions, customerAliasRows: ca, customerAliases: Object.fromEntries(ca.filter((a) => a.active).map((a) => [a.normalized_alias, a.customer_id])) };
+    const [products, orders, ca, productAliases] = await Promise.all([all("products"), all("orders"), all("customer_aliases"), all("product_aliases")]);
+    const orderToko = [...new Set(orders.map((o) => o.customer_id as string))];
+    return { orderToko, products, productAliases, ...(await daftarToko(orderToko)), customerAliases: Object.fromEntries(ca.filter((a) => a.active).map((a) => [a.normalized_alias, a.customer_id])) };
   }
   if (b.action === "parse") {
     const [products, aliases] = await Promise.all([all<{ id: string; name: string }>("products"), all("product_aliases")]);
