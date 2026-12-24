@@ -26,6 +26,18 @@ export const GET = (req: Request) => handle(async () => {
       items: all_.results.filter((i) => i.status !== "CANCELLED"),
     };
   }
+  const tanggal = new URL(req.url).searchParams.get("tanggal");
+  if (tanggal && /^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+    const hari = ok(await db().from("orders").select("customer_id").eq("order_date", tanggal));
+    if (!hari.length) return { items: [] };
+    // order lama toko yang sama ikut dihitung karena mengambil penjualan lebih dulu (FIFO)
+    const orders = await scan("orders", "*", { customer_id: [...new Set(hari.map((o) => o.customer_id as string))] });
+    const rows = await scan("order_items", "*", { order_id: orders.map((o) => o.id) });
+    const { results } = compute([], [], await salesFor(orders, rows), orders, rows);
+    const ids = new Set(orders.filter((o) => o.order_date === tanggal && o.status !== "CANCELLED").map((o) => o.id));
+    const punya = new Set(rows.filter((x) => ids.has(x.order_id)).map((x) => x.id));
+    return { items: results.filter((i) => punya.has(i.id)) };
+  }
   const id = new URL(req.url).searchParams.get("id") ?? "";
   const orders = id ? ok(await db().from("orders").select("*").eq("customer_id", id).order("order_date", { ascending: false }).limit(200)) : [];
   const rows = orders.length ? await scan("order_items", "*", { order_id: orders.map((o) => o.id) }) : [];

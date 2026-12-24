@@ -1,4 +1,4 @@
-import { fetchProdukSemuaBulan } from "@/lib/produk";
+import { fetchProdukBulan } from "@/lib/produk";
 import { toUnit } from "@/lib/order/engine";
 import { persist } from "@/lib/order/persist";
 import { pencariToko } from "@/lib/order/toko";
@@ -9,22 +9,30 @@ export const maxDuration = 300;
 export const GET = () => handle(async () => ({ last: ok(await db().from("sync_logs").select("created_at").order("created_at", { ascending: false }).limit(1))[0]?.created_at }));
 
 export const POST = () => handle(async (user) => {
-  const sheet = await fetchProdukSemuaBulan();
-  // rutin hanya 2 bulan terakhir agar cepat; semua bulan bila database masih kosong
+  // rutin hanya bulan berjalan (tanggal 1-7 ikut bulan lalu); semua bulan bila database masih kosong
   const kosong = !ok(await db().from("sales_source_rows").select("id").limit(1)).length;
-  const bulan = kosong ? sheet.bulan : sheet.bulan.slice(-2);
+  const [, m, d] = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }).split("-").map(Number);
+  const pilih = d <= 7 && m > 1 ? [m - 2, m - 1] : [m - 1];
+  const sheet = await fetchProdukBulan(kosong ? undefined : pilih);
+  const bulan = sheet.bulan;
   const rows = bulan.flatMap((b) => b.rows);
   const started = new Date().toISOString();
   const master = async (table: string, items: Map<string, object>) => {
     const list = [...items.values()];
-    for (let i = 0; i < list.length; i += 500) ok(await db().from(table).upsert(list.slice(i, i + 500), { onConflict: "name" }).select("id"));
+    for (let i = 0; i < list.length; i += 500) {
+      const part = list.slice(i, i + 500);
+      let res = await db().from(table).upsert(part, { onConflict: "name" }).select("id");
+      // kolom category belum dibuat (SQL 005): simpan tanpa kategori
+      if (res.error?.message.includes("category")) res = await db().from(table).upsert(part.map((x) => ({ ...x, category: undefined })), { onConflict: "name" }).select("id");
+      ok(res);
+    }
     return new Map((await all(table)).map((x) => [x.name as string, x.id as string]));
   };
   const semuaToko = await master("customers", new Map(rows.filter((r) => r.pelanggan).map((r) => [r.pelanggan, { name: r.pelanggan, area: r.area, kabupaten: r.kabupaten, kecamatan: r.kecamatan }])));
   // nama di penjualan yang beda huruf/tanda baca tetap masuk ke toko yang sama
   const temu = pencariToko([...semuaToko].map(([name, id]) => ({ name, id })));
   const cust = new Map(rows.map((r) => [r.pelanggan, temu(r.pelanggan)?.id as string | undefined]));
-  const prod = await master("products", new Map(rows.filter((r) => r.barang).map((r) => [r.barang, { name: r.barang, brand: r.brand }])));
+  const prod = await master("products", new Map(rows.filter((r) => r.barang).map((r) => [r.barang, { name: r.barang, brand: r.brand, category: r.kategori }])));
 
   const wet = [...new Set(rows.filter((r) => /wet|pouch|\bcan\b/i.test(r.kategori)).map((r) => prod.get(r.barang)!))];
   for (let i = 0; i < wet.length; i += 200) ok(await db().from("products").update({ mixed_unit: true }).in("id", wet.slice(i, i + 200)).select("id"));

@@ -10,8 +10,11 @@ import { OrderList } from "./OrderList";
 import { AreaFilter, diArea } from "./Nilai";
 import { Pending } from "./Pending";
 import { ProductPicker } from "./ProductPicker";
+import { Harian } from "./Harian";
+import { Varian } from "./Varian";
 import { Pick } from "./Pick";
 
+let urut = 0;
 const api = async (url: string, body?: unknown) => {
   const r = await fetch(`/api/order/${url}`, body === undefined ? undefined : { method: "POST", body: JSON.stringify(body) });
   const j = await r.json();
@@ -41,6 +44,7 @@ export default function OrderPage() {
   const [form, setForm] = useState({ customerId: "", orderDate: today(), rawMessage: "" });
   const [lines, setLines] = useState<any[]>([]);
   const [cek, setCek] = useState(false);
+  const [varian, setVarian] = useState(-1);
 
   const find = useCallback(async (id: string) => setHasil(id ? await api(`orders?id=${id}`) : null), []);
   const perbarui = useCallback(async (paksa: boolean) => {
@@ -90,6 +94,8 @@ export default function OrderPage() {
       return kurang.length ? [{ id: `baris-${n}`, text: `No. ${n + 1} (${l.raw ?? "baris tambahan"}): ${kurang.join(" dan ")}` }] : [];
     }),
   ];
+  const baris = () => ({ key: `m-${++urut}`, name: "", qty: null, unit: null, productId: "", match: { suggestions: [], status: "MANUAL" } });
+  const sisip = (n: number, baru: any[]) => setLines((l) => [...l.slice(0, n + 1), ...baru, ...l.slice(n + 1)]);
   const keSana = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
   const periksa = () => {
     setCek(masalah.length > 0);
@@ -128,7 +134,7 @@ export default function OrderPage() {
       <PageHeader crumb="Order" title="Order" sub={sync || msg}>
         <button className="btn-ghost" onClick={() => run(() => perbarui(true))}>↻ Perbarui data</button>
       </PageHeader>
-      <FilterPills id="order-tab" size="sm" className="w-full [&>*]:flex-1 [&>*]:justify-center" value={tab} onChange={setTab} items={[{ key: "input", label: "Input Order" }, { key: "cek", label: "Cek Order" }, { key: "pending", label: "Pending" }]} />
+      <FilterPills id="order-tab" size="sm" className="w-full [&>*]:flex-1 [&>*]:justify-center" value={tab} onChange={setTab} items={[{ key: "input", label: "Input Order" }, { key: "cek", label: "Cek Order" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Per Tanggal" }]} />
       {msg && <p className="text-sm text-slate-400">{msg}</p>}
 
       {lists && tab === "input" && (
@@ -155,6 +161,17 @@ export default function OrderPage() {
                   <label className="flex items-center gap-2 text-sm">Qty
                     <input type="number" min="0" className={`${field} w-28`} value={l.qty ?? ""} onChange={(e) => edit(n, { qty: Number(e.target.value) })} />
                   </label>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <button className="btn-ghost" onClick={() => sisip(n, [baris()])}>+ Baris di bawah</button>
+                    <button className="btn-ghost" onClick={() => setVarian(n)}>+ Semua varian</button>
+                  </div>
+                  {varian === n && <Varian products={lists.products} onTutup={() => setVarian(-1)} onTambah={(ids, qty) => {
+                    const raw = l.raw;
+                    const baru = ids.map((productId) => ({ ...baris(), raw, qty, productId }));
+                    // kartu asal yang belum diisi digantikan oleh variannya
+                    if (l.productId) sisip(n, baru); else setLines((x) => [...x.slice(0, n), ...baru, ...x.slice(n + 1)]);
+                    setVarian(-1);
+                  }} />}
                 </div>
               ))}
             </div>
@@ -189,6 +206,7 @@ export default function OrderPage() {
         <h2 className="text-xl font-medium">{lists.customers.find((c: any) => c.id === toko)?.name}</h2>
         {hasil ? <OrderList items={items} data={{ ...hasil, products: lists.products }} send={(url, body) => run(async () => { await api(url, body); await find(toko); }, ({ delete: "Order dihapus.", cancel: "Order dibatalkan." } as Record<string, string>)[(body as { action: string }).action] ?? "Perubahan disimpan.")} /> : <p className="text-sm text-slate-400">Memuat order…</p>}
       </>}
+      {lists && tab === "harian" && <Harian lists={lists} versi={sync} awal={today()} />}
       {lists && tab === "pending" && <Pending lists={lists} versi={sync} />}
       {toast && createPortal(
         <div role="status" className={`fixed inset-x-4 bottom-28 z-[100] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.gagal ? "bg-rose-600" : "bg-emerald-600"}`}>
