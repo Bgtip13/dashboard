@@ -15,6 +15,7 @@ import { Varian } from "./Varian";
 import { Pick } from "./Pick";
 
 let urut = 0;
+const DRAF = "pcp-order-draf";
 const api = async (url: string, body?: unknown) => {
   const r = await fetch(`/api/order/${url}`, body === undefined ? undefined : { method: "POST", body: JSON.stringify(body) });
   const j = await r.json();
@@ -46,6 +47,29 @@ export default function OrderPage() {
   const [cek, setCek] = useState(false);
   const [varian, setVarian] = useState(-1);
 
+  // draf otomatis di perangkat ini, supaya tidak hilang bila pindah menu atau halaman tertutup
+  const [siap, setSiap] = useState(false);
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      try {
+        const d = JSON.parse(localStorage.getItem(DRAF) ?? "null");
+        if (d?.form) {
+          setForm(d.form);
+          setLines((d.lines ?? []).map((l: any) => ({ ...l, key: `d-${++urut}` })));
+          setToast({ text: "Draf order sebelumnya dipulihkan." });
+        }
+      } catch { /* draf rusak diabaikan */ }
+      setSiap(true);
+    });
+  }, []);
+  useEffect(() => {
+    if (!siap) return;
+    try {
+      if (form.rawMessage || form.customerId || lines.length) localStorage.setItem(DRAF, JSON.stringify({ form, lines }));
+      else localStorage.removeItem(DRAF);
+    } catch { /* penyimpanan browser penuh atau diblokir */ }
+  }, [siap, form, lines]);
+
   const find = useCallback(async (id: string) => setHasil(id ? await api(`orders?id=${id}`) : null), []);
   const perbarui = useCallback(async (paksa: boolean) => {
     const last = (await api("sync")).last as string | undefined;
@@ -75,7 +99,9 @@ export default function OrderPage() {
   // beberapa pesan sekaligus: tiap pesan diawali "Order ...", diproses satu per satu
   const blocks = form.rawMessage.split(/\n(?=\s*order\b)/i);
 
-  const analisis = () => run(async () => {
+  const analisis = () => {
+    if (lines.length && !window.confirm("Rapikan ulang akan mengganti koreksi yang sudah dibuat. Lanjutkan?")) return;
+    void run(async () => {
     setCek(false);
     const parsed = await api("master", { action: "parse", message: blocks[0] });
     // tebak toko dari baris pembuka "Order <nama toko>"
@@ -84,6 +110,7 @@ export default function OrderPage() {
     if (hit) setForm((f) => ({ ...f, customerId: hit }));
     setLines(parsed.map((l: any, n: number) => ({ ...l, key: `${Date.now()}-${n}`, productId: l.match.id ?? "", unit: l.unit ?? produk(l.match.id)?.base_unit ?? null })));
   }, "Periksa lalu simpan.");
+  };
 
   // daftar isian yang belum lengkap, urut dari atas
   const masalah = [
@@ -139,8 +166,12 @@ export default function OrderPage() {
 
       {lists && tab === "input" && (
         <section className={card}>
-          <p className="text-sm font-semibold">1. Tempel pesan</p>
-          <textarea className={`${field} !h-44 w-full py-3`} placeholder={"Tempel pesan WhatsApp di sini\nOrder Nama Toko:\nBolt ikan 10 pcs"} value={form.rawMessage} onChange={(e) => { setForm({ ...form, rawMessage: e.target.value }); setLines([]); }} />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">1. Tempel pesan</p>
+            {(form.rawMessage || lines.length > 0) && <button className="text-xs text-rose-500 underline" onClick={() => { if (window.confirm("Hapus draf order ini?")) { setLines([]); setCek(false); setForm({ customerId: "", orderDate: today(), rawMessage: "" }); } }}>Hapus draf</button>}
+          </div>
+          {(form.rawMessage || lines.length > 0) && <p className="text-xs text-slate-400">Draf tersimpan otomatis di perangkat ini.</p>}
+          <textarea className={`${field} !h-44 w-full py-3`} placeholder={"Tempel pesan WhatsApp di sini\nOrder Nama Toko:\nBolt ikan 10 pcs"} value={form.rawMessage} onChange={(e) => setForm({ ...form, rawMessage: e.target.value })} />
           <button className="btn-ink" disabled={!form.rawMessage.trim()} onClick={analisis}>Rapikan otomatis</button>
           {lines.length > 0 && <>
             <p className="border-t border-white/10 pt-3 text-sm font-semibold">2. Periksa {lines.length} barang lalu simpan</p>
