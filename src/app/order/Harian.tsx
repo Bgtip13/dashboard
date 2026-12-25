@@ -5,13 +5,17 @@ import BrandLogo from "@/components/BrandLogo";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
 import { norm } from "@/lib/order/engine";
 import { DateInput } from "./DateInput";
+import { buangCache } from "./data";
 import { rp } from "./Nilai";
 import { Pick } from "./Pick";
 
 const box = "rounded-2xl border border-white/10 bg-white/[0.04] p-3";
 const sum = (a: any[], f: (i: any) => number) => a.reduce((s, i) => s + f(i), 0);
 
-export function Harian({ lists, versi, awal }: { lists: any; versi: string; awal: string }) {
+export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: string; awal: string; onPesan: (text: string, gagal?: boolean) => void }) {
+  const [ubah, setUbah] = useState({ id: "", tanggal: "" });
+  const [ulang, setUlang] = useState(0);
+  const [proses, setProses] = useState(false);
   const [tanggal, setTanggal] = useState(awal);
   const [data, setData] = useState<any>(null);
   const [galat, setGalat] = useState("");
@@ -28,7 +32,20 @@ export function Harian({ lists, versi, awal }: { lists: any; versi: string; awal
       if (aktif) { setData({ ...j, tanggal }); setGalat(""); }
     }).catch((e) => { if (aktif) setGalat(e.message); });
     return () => { aktif = false; };
-  }, [tanggal, versi]);
+  }, [tanggal, versi, ulang]);
+
+  const simpanTanggal = async () => {
+    setProses(true);
+    try {
+      const r = await fetch("/api/order/edit", { method: "POST", body: JSON.stringify({ action: "tanggal", orderId: ubah.id, orderDate: ubah.tanggal }) });
+      if (!r.ok) throw new Error((await r.json()).error);
+      buangCache();
+      onPesan("Tanggal order diubah.");
+      setUbah({ id: "", tanggal: "" });
+      setUlang((n) => n + 1);
+    } catch (e) { onPesan((e as Error).message, true); }
+    setProses(false);
+  };
 
   const produk = new Map<string, any>(lists.products.map((p: any) => [p.id, p]));
   const toko = new Map<string, string>(lists.customers.map((c: any) => [c.id, c.name]));
@@ -43,14 +60,14 @@ export function Harian({ lists, versi, awal }: { lists: any; versi: string; awal
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-sm">Tanggal order <DateInput value={tanggal} onChange={setTanggal} /></div>
+      <div className="flex items-center justify-between gap-2 text-sm font-semibold sm:justify-start">Tanggal order <DateInput value={tanggal} onChange={setTanggal} /></div>
       <div className="grid grid-cols-2 gap-2">
         {([["Terealisasi", "fulfilled", "text-emerald-600"], ["Belum", "pending", "text-amber-600"]] as const).map(([l, k, w]) => (
           <div key={k} className={box}><p className="lbl">{l}</p><p className={`text-lg font-semibold ${w}`}>{rp(sum(dasar, (i) => (i.price ?? 0) * i[k]))}</p><p className="text-xs text-slate-400">qty {sum(dasar, (i) => i[k]).toLocaleString("id-ID")}</p></div>
         ))}
       </div>
-      <FilterSearch className="w-full" value={cari} onChange={setCari} placeholder="🔍 Cari toko, barang, brand…" />
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 [&>div]:!w-full">
+        <FilterSearch className="col-span-2 w-full sm:col-span-1" value={cari} onChange={setCari} placeholder="🔍 Cari toko, barang, brand…" />
         <Pick options={pilihan("brand")} value={brand} placeholder="Semua brand" onPick={setBrand} />
         <Pick options={pilihan("kategori")} value={kategori} placeholder="Semua kategori" onPick={setKategori} />
       </div>
@@ -58,11 +75,19 @@ export function Harian({ lists, versi, awal }: { lists: any; versi: string; awal
       {galat && <p className="text-sm text-rose-500">{galat}</p>}
       {!galat && data?.tanggal !== tanggal && <p className="text-sm text-slate-400">Memuat…</p>}
       {data?.tanggal === tanggal && !tampil.length && <p className="text-center text-sm text-slate-400">Tidak ada data.</p>}
+      <div className="grid items-start gap-3 lg:grid-cols-2">
       {[...new Set(tampil.map((i) => i.customerId))].map((c) => {
         const g = tampil.filter((i) => i.customerId === c);
         return (
           <section key={c} className={box}>
             <p className="font-semibold">{g[0].toko}</p>
+            {[...new Set<string>(g.map((i) => data.orderOf[i.id]))].map((id, n, semuaId) => ubah.id === id ? (
+              <div key={id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                <DateInput value={ubah.tanggal} onChange={(t) => setUbah({ id, tanggal: t })} />
+                <button className="btn-ink" disabled={!ubah.tanggal || proses} onClick={simpanTanggal}>{proses ? "Menyimpan…" : "Simpan"}</button>
+                <button className="btn-ghost" onClick={() => setUbah({ id: "", tanggal: "" })}>Batal</button>
+              </div>
+            ) : <button key={id} className="mr-3 mt-1 text-xs underline" onClick={() => setUbah({ id, tanggal })}>✎ Ubah tanggal{semuaId.length > 1 ? ` order ${n + 1}` : ""}</button>)}
             {g.map((i) => (
               <div key={i.id} className="mt-2 border-t border-white/10 pt-2 text-sm">
                 <p className="flex items-center gap-2"><BrandLogo brand={i.brand} size={22} /><span className="min-w-0 break-words">{i.barang}</span></p>
@@ -72,6 +97,7 @@ export function Harian({ lists, versi, awal }: { lists: any; versi: string; awal
           </section>
         );
       })}
+      </div>
     </div>
   );
 }

@@ -1,15 +1,17 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any -- data API order */
+import PageHeader from "@/components/PageHeader";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
-import PageHeader from "@/components/PageHeader";
 import { norm } from "@/lib/order/engine";
 import { DateInput } from "./DateInput";
 import { OrderList } from "./OrderList";
 import { AreaFilter, diArea } from "./Nilai";
 import { Pending } from "./Pending";
 import { ProductPicker } from "./ProductPicker";
+import { ambilPending, buangCache, simpanan } from "./data";
+import { Kosong, Ringkasan } from "./Ringkasan";
 import { Harian } from "./Harian";
 import { Varian } from "./Varian";
 import { Pick } from "./Pick";
@@ -28,7 +30,7 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jak
 const jam = (t?: string) => (t ? new Date(t).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "belum pernah");
 
 export default function OrderPage() {
-  const [tab, setTab] = useState("input");
+  const [tab, setTab] = useState("ringkasan");
   const [lists, setLists] = useState<any>(null);
   const [msg, setMsg] = useState("Memuat…");
   const [sync, setSync] = useState("");
@@ -56,6 +58,7 @@ export default function OrderPage() {
         if (d?.form) {
           setForm(d.form);
           setLines((d.lines ?? []).map((l: any) => ({ ...l, key: `d-${++urut}` })));
+          setTab("input");
           setToast({ text: "Draf order sebelumnya dipulihkan." });
         }
       } catch { /* draf rusak diabaikan */ }
@@ -71,19 +74,27 @@ export default function OrderPage() {
   }, [siap, form, lines]);
 
   const find = useCallback(async (id: string) => setHasil(id ? await api(`orders?id=${id}`) : null), []);
-  const perbarui = useCallback(async (paksa: boolean) => {
-    const last = (await api("sync")).last as string | undefined;
-    if (!paksa && last && Date.now() - Date.parse(last) < 15 * 60_000) return setSync(`Data penjualan: ${jam(last)}`);
+  // sinkron hanya lewat tombol
+  const perbarui = async () => {
     setSync("Mengambil penjualan terbaru dari spreadsheet…");
-    const log = await api("sync", {});
-    setToast({ text: `Sinkronisasi selesai: ${log.rows_new} baris baru, ${log.rows_updated} diperbarui.` });
-    setSync(`Data penjualan: ${jam(new Date().toISOString())}`);
-    setLists(await api("master", { action: "lists" }));
-  }, []);
+    try {
+      const log = await api("sync", {});
+      buangCache();
+      setSync(`Data penjualan: ${jam(new Date().toISOString())}`);
+      setToast({ text: `Sinkronisasi selesai: ${log.rows_new} baris baru, ${log.rows_updated} diperbarui.` });
+      setLists(await api("master", { action: "lists" }));
+    } catch (e) {
+      setSync("Gagal sinkron");
+      setToast({ text: `Gagal sinkron: ${(e as Error).message}`, gagal: true });
+    }
+  };
   useEffect(() => {
+    if (simpanan.lists) Promise.resolve().then(() => { setLists(simpanan.lists); setMsg(""); });
+    ambilPending().catch(() => {});
     api("master", { action: "lists" }).then((l) => { setLists(l); setMsg(""); if (l.masterError) setToast({ text: l.masterError, gagal: true }); }).catch((e) => setMsg(e.message));
-    Promise.resolve().then(() => perbarui(false)).catch((e) => { setSync("Gagal memperbarui data"); setToast({ text: `Gagal sinkron: ${e.message}`, gagal: true }); });
-  }, [perbarui]);
+    api("sync").then((r) => setSync(`Data penjualan: ${jam(r.last)}`)).catch(() => {});
+  }, []);
+  useEffect(() => { if (lists) simpanan.lists = lists; }, [lists]);
   useEffect(() => {
     let aktif = true; // jawaban lama diabaikan bila toko sudah berganti
     if (toko) api(`orders?id=${toko}`).then((r) => { if (aktif) setHasil(r); }).catch((e) => { if (aktif) setToast({ text: `Gagal memuat order: ${e.message}. Pilih toko lagi.`, gagal: true }); });
@@ -92,7 +103,7 @@ export default function OrderPage() {
 
   const run = async (fn: () => Promise<unknown>, done = "") => {
     setMsg("Memproses…");
-    try { await fn(); setMsg(""); if (done) setToast({ text: done }); } catch (e) { setMsg(""); setToast({ text: (e as Error).message, gagal: true }); }
+    try { await fn(); buangCache(); setMsg(""); if (done) setToast({ text: done }); } catch (e) { setMsg(""); setToast({ text: (e as Error).message, gagal: true }); }
   };
   const produk = (id: string) => lists?.products.find((p: any) => p.id === id);
   const edit = (n: number, patch: object) => setLines((l) => l.map((x, i) => (i === n ? { ...x, ...patch } : x)));
@@ -157,11 +168,11 @@ export default function OrderPage() {
   });
 
   return (
-    <div className="page-redesign module-workspace relative mx-auto max-w-5xl space-y-4 py-4 sm:py-6">
-      <PageHeader crumb="Order" title="Order" sub={sync || msg}>
-        <button className="btn-ghost" onClick={() => run(() => perbarui(true))}>↻ Perbarui data</button>
+    <div className="page-redesign module-workspace relative space-y-5 py-5 sm:py-7">
+      <PageHeader crumb="CRM / Order" title="Order Toko" sub={sync || msg || "Order WhatsApp dan realisasinya"}>
+        <button className="btn-ink" disabled={sync.startsWith("Mengambil")} onClick={() => perbarui()}>{sync.startsWith("Mengambil") ? "Menyinkronkan…" : "↻ Sinkron"}</button>
       </PageHeader>
-      <FilterPills id="order-tab" size="sm" className="w-full [&>*]:flex-1 [&>*]:justify-center" value={tab} onChange={setTab} items={[{ key: "input", label: "Input Order" }, { key: "cek", label: "Cek Order" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Per Tanggal" }]} />
+      <FilterPills id="order-tab" size="sm" className="w-full !flex-nowrap sm:w-fit [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:!px-1 max-sm:[&>*]:!text-xs sm:[&>*]:!px-6" value={tab} onChange={setTab} items={[{ key: "ringkasan", label: "Ringkasan" }, { key: "input", label: "Input" }, { key: "cek", label: "Cek" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Harian" }]} />
       {msg && <p className="text-sm text-slate-400">{msg}</p>}
 
       {lists && tab === "input" && (
@@ -223,8 +234,8 @@ export default function OrderPage() {
       {lists && tab === "cek" && !toko && <>
         <FilterSearch className="w-full" value={cari} onChange={setCari} placeholder="🔍 Ketik nama toko…" />
         <AreaFilter id="area-cek" customers={lists.customers} value={area} onChange={setArea} />
-        {cocok.length === 0 && <p className="text-center text-sm text-slate-400">{kata.length ? "Toko tidak ditemukan." : "Ketik nama toko untuk mencari."}</p>}
-        <div className="space-y-2">
+        {cocok.length === 0 && <Kosong icon={kata.length ? "🔍" : "🏪"} judul={kata.length ? "Toko tidak ditemukan" : "Cari toko"} teks={kata.length ? "Coba kata lain atau pilih area Semua." : "Ketik nama toko untuk melihat daftar order dan realisasinya."} />}
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {cocok.slice(0, 30).map((c) => (
             <button key={c.id} className="flex w-full justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left" onClick={() => { setHasil(null); setToko(c.id); }}>
               <span>{c.name}</span><span className="shrink-0 text-xs text-slate-400">{punya.has(c.id) ? "ada order ›" : "belum ada order"}</span>
@@ -235,9 +246,16 @@ export default function OrderPage() {
       {lists && tab === "cek" && toko && <>
         <button className="btn-ghost" onClick={() => { setToko(""); setHasil(null); }}>← Cari toko lain</button>
         <h2 className="text-xl font-medium">{lists.customers.find((c: any) => c.id === toko)?.name}</h2>
-        {hasil ? <OrderList items={items} data={{ ...hasil, products: lists.products }} send={(url, body) => run(async () => { await api(url, body); await find(toko); }, ({ delete: "Order dihapus.", cancel: "Order dibatalkan." } as Record<string, string>)[(body as { action: string }).action] ?? "Perubahan disimpan.")} /> : <p className="text-sm text-slate-400">Memuat order…</p>}
+        {hasil ? <OrderList items={items} data={{ ...hasil, products: lists.products, customers: lists.customers }} send={(url, body) => run(async () => { await api(url, body);
+          const baru = (body as { customerId?: string }).customerId;
+          if (baru && baru !== toko) {
+            setLists((l: any) => ({ ...l, orderToko: [...new Set([...l.orderToko, baru])] }));
+            setHasil(null); setToko(baru);
+          } else await find(toko); }, ({ delete: "Order dihapus.", cancel: "Order dibatalkan." } as Record<string, string>)[(body as { action: string }).action] ?? "Perubahan disimpan.")} /> : <p className="text-sm text-slate-400">Memuat order…</p>}
       </>}
-      {lists && tab === "harian" && <Harian lists={lists} versi={sync} awal={today()} />}
+      {lists && tab === "ringkasan" && <Ringkasan lists={lists} versi={sync} onBuka={setTab} />}
+      {!lists && <div className="h-48 animate-pulse rounded-[1.6rem] border border-white/10 bg-white/[0.04]" />}
+      {lists && tab === "harian" && <Harian lists={lists} versi={sync} awal={today()} onPesan={(text, gagal) => setToast({ text, gagal })} />}
       {lists && tab === "pending" && <Pending lists={lists} versi={sync} />}
       {toast && createPortal(
         <div role="status" className={`fixed inset-x-4 bottom-28 z-[100] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.gagal ? "bg-rose-600" : "bg-emerald-600"}`}>

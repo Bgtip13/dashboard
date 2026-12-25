@@ -4,6 +4,7 @@ import { useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import { DateInput, tgl } from "./DateInput";
 import { Nominal } from "./Nilai";
+import { Pick } from "./Pick";
 import { ProductPicker } from "./ProductPicker";
 
 export const STATUS: Record<string, [string, string]> = {
@@ -21,12 +22,12 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
   const groups = [...new Set(items.map((i) => i.o.id))].map((id) => items.filter((i) => i.o.id === id)).sort((a, b) => b[0].o.order_date.localeCompare(a[0].o.order_date));
   const pages = Math.max(1, Math.ceil(groups.length / 10)), now = Math.min(page, pages - 1);
   const edit = (n: number, patch: object) => setDraft({ ...draft, items: draft.items.map((x: any, i: number) => (i === n ? { ...x, ...patch } : x)) });
-  const open = (o: any) => setDraft({ orderId: o.id, orderDate: o.order_date, notes: o.notes ?? "", items: data.rawItems.filter((r: any) => r.order_id === o.id).map((r: any) => ({ id: r.id, productId: r.product_id, qty: Number(r.ordered_qty), unit: r.original_unit })) });
+  const open = (o: any) => setDraft({ orderId: o.id, customerId: o.customer_id, orderDate: o.order_date, notes: o.notes ?? "", items: data.rawItems.filter((r: any) => r.order_id === o.id).map((r: any) => ({ id: r.id, productId: r.product_id, qty: Number(r.ordered_qty), unit: r.original_unit })) });
 
   if (!groups.length) return <p className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-6 text-center text-sm text-slate-400">Tidak ada order yang cocok.</p>;
   return (
     <div className="space-y-4">
-      <div className="space-y-3">
+      <div className="grid items-start gap-3 lg:grid-cols-2">
       {groups.slice(now * 10, now * 10 + 10).map((g) => {
         const o = g[0].o;
         return (
@@ -40,6 +41,7 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
             </button>
             {buka !== o.id ? null : draft?.orderId === o.id ? (
               <div className="space-y-2">
+                <div><p className="mb-1 text-xs text-slate-400">Nama toko</p><Pick options={data.customers} value={draft.customerId} placeholder="Ketik nama toko" onPick={(customerId) => setDraft((d: any) => ({ ...d, customerId }))} /></div>
                 <DateInput value={draft.orderDate} onChange={(orderDate) => setDraft((d: any) => ({ ...d, orderDate }))} />{" "}
                 <input className={field} placeholder="Catatan" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
                 {draft.items.map((l: any, n: number) => (
@@ -51,7 +53,7 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
                 ))}
                 <div className="flex flex-wrap gap-2">
                   <button className={btn} onClick={() => setDraft({ ...draft, items: [...draft.items, { productId: "", qty: 0, unit: null }] })}>+ Tambah item</button>
-                  <button className="btn-ink rounded-full px-4 py-1.5 text-sm" onClick={() => { send("edit", { action: "update", ...draft }); setDraft(null); }}>Simpan</button>
+                  <button className="btn-ink rounded-full px-4 py-1.5 text-sm" disabled={!draft.customerId || !draft.orderDate} onClick={() => { send("edit", { action: "update", ...draft }); setDraft(null); }}>Simpan</button>
                   <button className={btn} onClick={() => setDraft(null)}>Tutup</button>
                 </div>
               </div>

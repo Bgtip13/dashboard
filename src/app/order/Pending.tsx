@@ -5,6 +5,7 @@ import BrandLogo from "@/components/BrandLogo";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
 import { norm } from "@/lib/order/engine";
 import { AreaFilter, diArea, Nominal, rp } from "./Nilai";
+import { ambilPending } from "./data";
 import { tgl } from "./DateInput";
 
 const box = "rounded-2xl border border-white/10 bg-white/[0.04] p-4";
@@ -54,9 +55,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
   const [area, setArea] = useState("");
   useEffect(() => {
     let aktif = true;
-    fetch("/api/order/orders?pending=1").then(async (r) => {
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error);
+    ambilPending().then((j) => {
       if (aktif) setData(j);
     }).catch((e) => { if (aktif) setGalat(e.message); });
     return () => { aktif = false; };
@@ -86,6 +85,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
         <FilterPills id="pending-mode" size="sm" className="w-fit" value={mode} onChange={setMode} items={[{ key: "toko", label: "Per Toko" }, { key: "barang", label: "Per Barang" }]} />
         <AreaFilter id="area-pending" customers={lists.customers} value={area} onChange={setArea} />
       </div>
+      <div className="grid items-start gap-3 lg:grid-cols-2">
       {!tampil.length && <p className="text-center text-sm text-slate-400">Tidak ada order yang belum terpenuhi.</p>}
       {mode === "toko"
         ? group(tampil, "toko").map((t) => (
@@ -106,6 +106,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
             ))}
           </Lipat>
         ))}</PerBrand>}
+      </div>
     </div>
   );
 }

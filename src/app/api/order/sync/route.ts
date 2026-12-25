@@ -1,7 +1,7 @@
 import { fetchProdukBulan } from "@/lib/produk";
 import { toUnit } from "@/lib/order/engine";
 import { persist } from "@/lib/order/persist";
-import { pencariToko } from "@/lib/order/toko";
+import { lupakanMaster, pencariToko } from "@/lib/order/toko";
 import { all, db, handle, ok, scan } from "@/lib/order/server";
 
 export const maxDuration = 300;
@@ -9,6 +9,7 @@ export const maxDuration = 300;
 export const GET = () => handle(async () => ({ last: ok(await db().from("sync_logs").select("created_at").order("created_at", { ascending: false }).limit(1))[0]?.created_at }));
 
 export const POST = () => handle(async (user) => {
+  lupakanMaster(); // tombol sinkron juga membaca ulang MASTER_TOKO
   // rutin hanya bulan berjalan (tanggal 1-7 ikut bulan lalu); semua bulan bila database masih kosong
   const kosong = !ok(await db().from("sales_source_rows").select("id").limit(1)).length;
   const [, m, d] = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }).split("-").map(Number);

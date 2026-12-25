@@ -57,7 +57,7 @@ export async function scan(table: string, columns = "*", where: Record<string, s
 async function salesPage(customer: string, products: string[]) {
   const out: Record<string, any>[] = [];
   for (let from = 0; ; from += 1000) {
-    const page = ok(await db().from("sales_source_rows").select("*").eq("customer_id", customer).in("product_id", products)
+    const page = ok(await db().from("sales_source_rows").select("id, active, customer_id, product_id, transaction_date, quantity, sales_amount, original_unit, source_row_identifier").eq("customer_id", customer).in("product_id", products)
       .order("product_id").order("transaction_date").order("id").range(from, from + 999));
     out.push(...page);
     if (page.length < 1000) return out;
@@ -73,8 +73,8 @@ export async function salesFor(orders: Record<string, any>[], items: Record<stri
     if (c && i.product_id) want.set(c, (want.get(c) ?? new Set()).add(i.product_id));
   }
   const list = [...want], out: Record<string, any>[] = [];
-  for (let i = 0; i < list.length; i += 5) {
-    const part = await Promise.all(list.slice(i, i + 5).map(async ([c, ids]) => {
+  for (let i = 0; i < list.length; i += 15) {
+    const part = await Promise.all(list.slice(i, i + 15).map(async ([c, ids]) => {
       const products = [...ids], rows: Record<string, any>[] = [];
       for (let j = 0; j < products.length; j += 100) rows.push(...(await salesPage(c, products.slice(j, j + 100))));
       return rows;

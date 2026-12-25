@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { compute, toSales } from "@/lib/order/compute";
 import { priceAt, type Item, type Sale } from "@/lib/order/engine";
-import { loadAll, persist } from "@/lib/order/persist";
+import { persist } from "@/lib/order/persist";
 import { all, convert, db, handle, ok, salesFor, scan } from "@/lib/order/server";
 
 /** Rekonsiliasi dihitung saat dibaca: selalu konsisten, tanpa alokasi ganda. */
@@ -19,12 +19,10 @@ function reason(i: Item & { pending: number; status: string }, sales: Sale[]) {
 /** Hanya order toko yang dicari, supaya tetap ringan walau datanya banyak. */
 export const GET = (req: Request) => handle(async () => {
   if (new URL(req.url).searchParams.has("pending")) {
-    const all_ = await loadAll();
-    return {
-      orders: all_.orders, itemOrder: Object.fromEntries(all_.items.map((i) => [i.id, i.order_id])),
-      // semua item aktif dikirim agar nominal terpenuhi per order bisa dihitung
-      items: all_.results.filter((i) => i.status !== "CANCELLED"),
-    };
+    // hanya order, item, dan penjualan terkait: tanpa memuat seluruh produk
+    const [orders, rows] = await Promise.all([all("orders"), all("order_items")]);
+    const { results } = compute([], [], await salesFor(orders, rows), orders, rows);
+    return { orders, itemOrder: Object.fromEntries(rows.map((i) => [i.id, i.order_id])), items: results.filter((i) => i.status !== "CANCELLED") };
   }
   const tanggal = new URL(req.url).searchParams.get("tanggal");
   if (tanggal && /^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
@@ -36,7 +34,7 @@ export const GET = (req: Request) => handle(async () => {
     const { results } = compute([], [], await salesFor(orders, rows), orders, rows);
     const ids = new Set(orders.filter((o) => o.order_date === tanggal && o.status !== "CANCELLED").map((o) => o.id));
     const punya = new Set(rows.filter((x) => ids.has(x.order_id)).map((x) => x.id));
-    return { items: results.filter((i) => punya.has(i.id)) };
+    return { items: results.filter((i) => punya.has(i.id)), orderOf: Object.fromEntries(rows.map((x) => [x.id, x.order_id])) };
   }
   const id = new URL(req.url).searchParams.get("id") ?? "";
   const orders = id ? ok(await db().from("orders").select("*").eq("customer_id", id).order("order_date", { ascending: false }).limit(200)) : [];
