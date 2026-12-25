@@ -12,6 +12,7 @@ import { Pending } from "./Pending";
 import { ProductPicker } from "./ProductPicker";
 import { ambilPending, buangCache, simpanan } from "./data";
 import { Kosong, Ringkasan } from "./Ringkasan";
+import { Revisi } from "./Revisi";
 import { Harian } from "./Harian";
 import { Varian } from "./Varian";
 import { Pick } from "./Pick";
@@ -128,7 +129,7 @@ export default function OrderPage() {
     ...(!form.customerId ? [{ id: "isi-toko", text: "Toko belum dipilih" }] : []),
     ...(!form.orderDate ? [{ id: "isi-toko", text: "Tanggal order belum benar" }] : []),
     ...lines.flatMap((l, n) => {
-      const kurang = [!l.productId && "nama barang belum dipilih", !(l.qty > 0) && "qty belum diisi"].filter(Boolean);
+      const kurang = [!l.productId && !l.mix && "nama barang belum dipilih", !(l.qty > 0) && "qty belum diisi"].filter(Boolean);
       return kurang.length ? [{ id: `baris-${n}`, text: `No. ${n + 1} (${l.raw ?? "baris tambahan"}): ${kurang.join(" dan ")}` }] : [];
     }),
   ];
@@ -143,11 +144,11 @@ export default function OrderPage() {
   };
 
   const simpan = () => run(async () => {
-    await api("orders", { ...form, rawMessage: blocks[0], items: lines.map((l) => ({ productId: l.productId, rawName: l.name, qty: l.qty, unit: l.unit })) });
+    await api("orders", { ...form, rawMessage: blocks[0], items: lines.map((l) => ({ productId: l.mix ? null : l.productId, rawName: l.mix ? l.label || l.raw || "Mix" : l.name, qty: l.qty, unit: l.unit })) });
     // ingat koreksi di latar belakang supaya layar tidak menunggu
     const head = blocks[0].match(/^\s*order\s+([^:\n]+)/i)?.[1]?.trim();
     void Promise.allSettled([
-      ...lines.filter((l) => l.match.status !== "COCOK" && l.name).map((l) => api("master", { action: "alias", alias: l.name, productId: l.productId })),
+      ...lines.filter((l) => !l.mix && l.match.status !== "COCOK" && l.name).map((l) => api("master", { action: "alias", alias: l.name, productId: l.productId })),
       ...(head ? [api("master", { action: "customerAlias", alias: head, customerId: form.customerId })] : []),
     ]);
     setHasil(null); setToko(form.customerId);
@@ -164,7 +165,7 @@ export default function OrderPage() {
 
   const items = (hasil?.items ?? []).map((i: any) => {
     const o = hasil.orders.find((x: any) => x.id === hasil.itemOrder[i.id]);
-    return { ...i, o, toko: lists?.customers.find((c: any) => c.id === i.customerId)?.name ?? "?", produk: produk(i.productId)?.name ?? "?" };
+    return { ...i, o, toko: lists?.customers.find((c: any) => c.id === i.customerId)?.name ?? "?", produk: produk(i.productId)?.name ?? `MIX: ${i.label}` };
   });
 
   return (
@@ -172,7 +173,7 @@ export default function OrderPage() {
       <PageHeader crumb="CRM / Order" title="Order Toko" sub={sync || msg || "Order WhatsApp dan realisasinya"}>
         <button className="btn-ink" disabled={sync.startsWith("Mengambil")} onClick={() => perbarui()}>{sync.startsWith("Mengambil") ? "Menyinkronkan…" : "↻ Sinkron"}</button>
       </PageHeader>
-      <FilterPills id="order-tab" size="sm" className="w-full !flex-nowrap sm:w-fit [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:!px-1 max-sm:[&>*]:!text-xs sm:[&>*]:!px-6" value={tab} onChange={setTab} items={[{ key: "ringkasan", label: "Ringkasan" }, { key: "input", label: "Input" }, { key: "cek", label: "Cek" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Harian" }]} />
+      <FilterPills id="order-tab" size="sm" className="w-full !flex-nowrap overflow-x-auto sm:w-fit [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:!px-1 max-sm:[&>*]:!text-xs sm:[&>*]:!px-6" value={tab} onChange={setTab} items={[{ key: "ringkasan", label: "Ringkasan" }, { key: "input", label: "Input" }, { key: "cek", label: "Cek" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Harian" }, { key: "revisi", label: "Revisi" }]} />
       {msg && <p className="text-sm text-slate-400">{msg}</p>}
 
       {lists && tab === "input" && (
@@ -192,14 +193,18 @@ export default function OrderPage() {
             </div>
             <div className="space-y-2">
               {lines.map((l, n) => (
-                <div key={l.key ?? n} id={`baris-${n}`} className={`space-y-2 rounded-2xl border p-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_19rem] lg:items-start lg:gap-4 lg:space-y-0 ${cek && (!l.productId || !(l.qty > 0)) ? "border-rose-500 ring-2 ring-rose-500/40" : "border-white/10"}`}>
-                  {cek && (!l.productId || !(l.qty > 0)) && <p role="alert" className="col-span-full text-xs font-semibold text-rose-500">⚠ {[!l.productId && "Pilih nama barang", !(l.qty > 0) && "Isi qty"].filter(Boolean).join(" · ")}</p>}
+                <div key={l.key ?? n} id={`baris-${n}`} className={`space-y-2 rounded-2xl border p-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_19rem] lg:items-start lg:gap-4 lg:space-y-0 ${cek && ((!l.productId && !l.mix) || !(l.qty > 0)) ? "border-rose-500 ring-2 ring-rose-500/40" : "border-white/10"}`}>
+                  {cek && ((!l.productId && !l.mix) || !(l.qty > 0)) && <p role="alert" className="col-span-full text-xs font-semibold text-rose-500">⚠ {[!l.productId && !l.mix && "Pilih nama barang", !(l.qty > 0) && "Isi qty"].filter(Boolean).join(" · ")}</p>}
                   <div className="flex items-start gap-2">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-500/20 text-xs">{n + 1}</span>
                     <p className="min-w-0 flex-1 break-words text-base font-semibold">{l.raw ?? "Baris tambahan"}</p>
                     <button className="shrink-0 px-1 text-xs text-rose-500" onClick={() => setLines(lines.filter((_, i) => i !== n))}>Hapus</button>
                   </div>
-                  <ProductPicker products={lists.products} raw={l.name} value={l.productId} onPick={(productId) => edit(n, { productId })} />
+                  <div className="space-y-2">
+                    {l.mix ? <input aria-label="Keterangan mix" className={`${field} w-full`} placeholder="Contoh: Pasir Junior 25L" value={l.label ?? ""} onChange={(e) => edit(n, { label: e.target.value })} />
+                      : <ProductPicker products={lists.products} raw={l.name} value={l.productId} onPick={(productId) => edit(n, { productId })} />}
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!!l.mix} onChange={(e) => edit(n, { mix: e.target.checked, label: l.label ?? l.name ?? "" })} />Mix varian (direvisi setelah faktur)</label>
+                  </div>
                   <div className="space-y-2">
                   <label className="flex items-center gap-2 text-sm">Qty
                     <input type="number" min="0" className={`${field} w-28`} value={l.qty ?? ""} onChange={(e) => edit(n, { qty: Number(e.target.value) })} />
@@ -257,6 +262,7 @@ export default function OrderPage() {
       </>}
       {lists && tab === "ringkasan" && <Ringkasan lists={lists} versi={sync} onBuka={setTab} />}
       {!lists && <div className="h-48 animate-pulse rounded-[1.6rem] border border-white/10 bg-white/[0.04]" />}
+      {lists && tab === "revisi" && <Revisi lists={lists} versi={sync} onPesan={(text, gagal) => setToast({ text, gagal })} />}
       {lists && tab === "harian" && <Harian lists={lists} versi={sync} awal={today()} onPesan={(text, gagal) => setToast({ text, gagal })} />}
       {lists && tab === "pending" && <Pending lists={lists} versi={sync} />}
       {toast && createPortal(

@@ -67,7 +67,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
   const toko = nama(lists.customers), barang = nama(lists.products), order = new Map<string, any>(data.orders.map((o: any) => [o.id, o]));
   const items = data.items.map((i: any) => {
     const o = order.get(data.itemOrder[i.id]);
-    return { ...i, brand: lists.products.find((p: any) => p.id === i.productId)?.brand ?? "", oid: o.id, brandNama: lists.products.find((p: any) => p.id === i.productId)?.brand || "Tanpa brand", o, toko: toko.get(i.customerId) ?? "?", barang: barang.get(i.productId) ?? "?" };
+    return { ...i, brand: lists.products.find((p: any) => p.id === i.productId)?.brand ?? "", oid: o.id, brandNama: lists.products.find((p: any) => p.id === i.productId)?.brand || "Tanpa brand", o, toko: toko.get(i.customerId) ?? "?", barang: barang.get(i.productId) ?? `MIX: ${i.label}` };
   });
   const toko_ = new Map<string, any>(lists.customers.map((c: any) => [c.id, c]));
   const tampil = items.filter((i: any) => i.pending > 0 && diArea(toko_.get(i.customerId), area) && norm(cari).split(" ").every((k) => norm(`${i.toko} ${i.barang}`).includes(k)));

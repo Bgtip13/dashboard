@@ -9,7 +9,7 @@ import { ProductPicker } from "./ProductPicker";
 
 export const STATUS: Record<string, [string, string]> = {
   WAITING: ["Belum terpenuhi", "bg-amber-500/20"], PARTIAL: ["Terpenuhi sebagian", "bg-sky-500/20"], FULFILLED: ["Terpenuhi", "bg-emerald-500/20"],
-  CANCELLED: ["Batal", "bg-slate-500/20"], UNIT_REVIEW: ["Cek satuan", "bg-rose-500/20"], PRODUCT_REVIEW: ["Cek produk", "bg-rose-500/20"], CUSTOMER_REVIEW: ["Cek toko", "bg-rose-500/20"],
+  CANCELLED: ["Batal", "bg-slate-500/20"], UNIT_REVIEW: ["Cek satuan", "bg-rose-500/20"], PRODUCT_REVIEW: ["Mix, perlu revisi", "bg-rose-500/20"], CUSTOMER_REVIEW: ["Cek toko", "bg-rose-500/20"],
 };
 const field = "h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm outline-none focus:border-indigo-400/60 [&>option]:bg-slate-900";
 const btn = "btn-ghost rounded-full px-3 py-1.5 text-sm";

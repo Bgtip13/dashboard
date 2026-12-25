@@ -45,15 +45,15 @@ export const GET = (req: Request) => handle(async () => {
 
 export const POST = (req: Request) => handle(async (user) => {
   const b = await req.json();
-  const items: { productId: string; rawName: string; qty: number; unit: string | null }[] = b.items ?? [];
-  if (!b.customerId || !/^\d{4}-\d{2}-\d{2}$/.test(b.orderDate) || !b.rawMessage || !items.length || items.some((i) => !i.productId || !(i.qty > 0)))
+  const items: { productId: string | null; rawName: string; qty: number; unit: string | null }[] = b.items ?? [];
+  if (!b.customerId || !/^\d{4}-\d{2}-\d{2}$/.test(b.orderDate) || !b.rawMessage || !items.length || items.some((i) => (!i.productId && !i.rawName) || !(i.qty > 0)))
     throw new Error("Toko, tanggal, pesan, dan item (produk + kuantitas) wajib diisi.");
   const [products, convs, salesRows] = await Promise.all([all("products"), all("product_unit_conversions"), salesFor([{ id: "baru", customer_id: b.customerId }], items.map((i) => ({ order_id: "baru", product_id: i.productId })))]);
   const { base, sales } = toSales(products, convs, salesRows);
   const order = ok(await db().from("orders").insert({ customer_id: b.customerId, order_date: b.orderDate, raw_message: b.rawMessage, notes: b.notes ?? null, created_by: user }).select().single());
   const res = await db().from("order_items").insert(items.map((i) => {
-    const c = convert(i.qty, i.unit, base.get(i.productId) ?? null, i.productId, convs);
-    const p = c ? priceAt(sales, { customerId: b.customerId, productId: i.productId, orderDate: b.orderDate, unit: c.unit }) : null;
+    const c = convert(i.qty, i.unit, base.get(i.productId ?? "") ?? null, i.productId ?? "", convs);
+    const p = c ? priceAt(sales, { customerId: b.customerId, productId: i.productId ?? "", orderDate: b.orderDate, unit: c.unit }) : null;
     return { order_id: order.id, product_id: i.productId, raw_product_name: i.rawName, ordered_qty: i.qty, original_unit: i.unit, base_unit: c?.unit ?? null, normalized_qty: c?.qty ?? null, conversion_factor_snapshot: c?.factor ?? null, unit_price_snapshot: p?.price ?? null, price_effective_date: p?.date ?? null, price_source_id: p?.sources[0]?.id ?? null, price_status: p?.status ?? "UNIT_REVIEW", price_snapshot_at: p?.price != null ? new Date().toISOString() : null };
   }));
   if (res.error) { await db().from("orders").delete().eq("id", order.id); throw new Error(res.error.message); }

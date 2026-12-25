@@ -28,7 +28,7 @@ export const POST = (req: Request) => handle(async (user) => {
     ok(await db().from("orders").delete().eq("id", order.id).select("id"));
   } else {
     const lines: Line[] = b.items ?? [];
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.orderDate) || !lines.length || lines.some((l) => !l.productId || !(l.qty > 0)))
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.orderDate) || !lines.length || lines.some((l) => (!l.productId && !before.some((x) => x.id === l.id && !x.product_id)) || !(l.qty > 0)))
       throw new Error("Tanggal, produk, dan kuantitas wajib diisi.");
     const [products, convs, rows] = await Promise.all([all("products"), all("product_unit_conversions"), salesFor([{ ...order, customer_id: customerId }], lines.map((l) => ({ order_id: order.id, product_id: l.productId })))]);
     const { base, sales } = toSales(products, convs, rows);

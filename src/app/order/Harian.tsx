@@ -52,7 +52,7 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
   const toko = new Map<string, string>(lists.customers.map((c: any) => [c.id, c.name]));
   const semua: any[] = (data?.tanggal === tanggal ? data.items : []).map((i: any) => {
     const p = produk.get(i.productId);
-    return { ...i, barang: p?.name ?? "?", brand: p?.brand || "Tanpa brand", kategori: p?.category || "Tanpa kategori", toko: toko.get(i.customerId) ?? "?" };
+    return { ...i, barang: p?.name ?? `MIX: ${i.label}`, brand: p?.brand || "Tanpa brand", kategori: p?.category || "Tanpa kategori", toko: toko.get(i.customerId) ?? "?" };
   });
   const kata = norm(cari).split(" ").filter(Boolean);
   const dasar = semua.filter((i) => (!brand || i.brand === brand) && (!kategori || i.kategori === kategori) && kata.every((k) => norm(`${i.toko} ${i.barang} ${i.brand}`).includes(k)));
