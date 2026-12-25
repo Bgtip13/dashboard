@@ -27,7 +27,7 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
   if (!groups.length) return <p className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-6 text-center text-sm text-slate-400">Tidak ada order yang cocok.</p>;
   return (
     <div className="space-y-4">
-      <div className="grid items-start gap-3 lg:grid-cols-2">
+      <div className="space-y-3">
       {groups.slice(now * 10, now * 10 + 10).map((g) => {
         const o = g[0].o;
         return (

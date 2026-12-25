@@ -85,7 +85,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
         <FilterPills id="pending-mode" size="sm" className="w-fit" value={mode} onChange={setMode} items={[{ key: "toko", label: "Per Toko" }, { key: "barang", label: "Per Barang" }]} />
         <AreaFilter id="area-pending" customers={lists.customers} value={area} onChange={setArea} />
       </div>
-      <div className="grid items-start gap-3 lg:grid-cols-2">
+      <div className="space-y-2">
       {!tampil.length && <p className="text-center text-sm text-slate-400">Tidak ada order yang belum terpenuhi.</p>}
       {mode === "toko"
         ? group(tampil, "toko").map((t) => (

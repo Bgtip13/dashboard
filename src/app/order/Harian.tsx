@@ -16,6 +16,7 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
   const [ubah, setUbah] = useState({ id: "", tanggal: "" });
   const [ulang, setUlang] = useState(0);
   const [proses, setProses] = useState(false);
+  const [buka, setBuka] = useState(true);
   const [tanggal, setTanggal] = useState(awal);
   const [data, setData] = useState<any>(null);
   const [galat, setGalat] = useState("");
@@ -75,12 +76,16 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
       {galat && <p className="text-sm text-rose-500">{galat}</p>}
       {!galat && data?.tanggal !== tanggal && <p className="text-sm text-slate-400">Memuat…</p>}
       {data?.tanggal === tanggal && !tampil.length && <p className="text-center text-sm text-slate-400">Tidak ada data.</p>}
-      <div className="grid items-start gap-3 lg:grid-cols-2">
+      {tampil.length > 0 && <div className="flex justify-end"><button className="text-sm underline" onClick={() => setBuka((x) => !x)}>{buka ? "Tutup semua" : "Buka semua"}</button></div>}
+      <div className="space-y-2">
       {[...new Set(tampil.map((i) => i.customerId))].map((c) => {
         const g = tampil.filter((i) => i.customerId === c);
         return (
-          <section key={c} className={box}>
-            <p className="font-semibold">{g[0].toko}</p>
+          <details key={`${c}-${buka}`} open={buka} className={box}>
+            <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <span className="font-semibold">▸ {g[0].toko}</span>
+              <span className="text-xs text-slate-400">{g.length} barang · <b className="text-emerald-600">{rp(sum(g, (i) => (i.price ?? 0) * i.fulfilled))}</b> terealisasi · <b className="text-amber-600">{rp(sum(g, (i) => (i.price ?? 0) * i.pending))}</b> belum</span>
+            </summary>
             {[...new Set<string>(g.map((i) => data.orderOf[i.id]))].map((id, n, semuaId) => ubah.id === id ? (
               <div key={id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                 <DateInput value={ubah.tanggal} onChange={(t) => setUbah({ id, tanggal: t })} />
@@ -88,13 +93,16 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
                 <button className="btn-ghost" onClick={() => setUbah({ id: "", tanggal: "" })}>Batal</button>
               </div>
             ) : <button key={id} className="mr-3 mt-1 text-xs underline" onClick={() => setUbah({ id, tanggal })}>✎ Ubah tanggal{semuaId.length > 1 ? ` order ${n + 1}` : ""}</button>)}
+            <div className="mt-3 hidden grid-cols-[minmax(0,1fr)_6rem_7rem_6rem] gap-3 border-b border-white/10 pb-1 text-xs text-slate-400 lg:grid">
+              <span>Barang</span><span className="text-right">Order</span><span className="text-right">Terealisasi</span><span className="text-right">Belum</span>
+            </div>
             {g.map((i) => (
-              <div key={i.id} className="mt-2 border-t border-white/10 pt-2 text-sm">
-                <p className="flex items-center gap-2"><BrandLogo brand={i.brand} size={22} /><span className="min-w-0 break-words">{i.barang}</span></p>
-                <p className="text-xs text-slate-400">Order {i.qty} · <b className="text-emerald-600">Terealisasi {i.fulfilled}</b> · <b className="text-amber-600">Belum {i.pending}</b></p>
+              <div key={i.id} className="grid grid-cols-3 gap-x-3 border-b border-white/10 py-2 text-sm last:border-0 lg:grid-cols-[minmax(0,1fr)_6rem_7rem_6rem] lg:items-center">
+                <p className="col-span-3 flex items-center gap-2 lg:col-span-1"><BrandLogo brand={i.brand} size={22} /><span className="min-w-0 break-words">{i.barang}</span></p>
+                {([["Order", i.qty, ""], ["Terealisasi", i.fulfilled, "text-emerald-600"], ["Belum", i.pending, "text-amber-600"]] as const).map(([l, v, w]) => <p key={l} className={`tabular-nums lg:text-right ${w}`}><span className="mr-1 text-xs text-slate-400 lg:hidden">{l}</span><b>{v}</b></p>)}
               </div>
             ))}
-          </section>
+          </details>
         );
       })}
       </div>

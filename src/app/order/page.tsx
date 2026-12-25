@@ -190,16 +190,17 @@ export default function OrderPage() {
               <Pick options={lists.customers} value={form.customerId} placeholder="Pilih toko" onPick={(customerId) => setForm((f) => ({ ...f, customerId }))} />
               <DateInput value={form.orderDate} onChange={(orderDate) => setForm((f) => ({ ...f, orderDate }))} />
             </div>
-            <div className="grid items-start gap-3 lg:grid-cols-2">
+            <div className="space-y-2">
               {lines.map((l, n) => (
-                <div key={l.key ?? n} id={`baris-${n}`} className={`space-y-2 rounded-2xl border p-3 ${cek && (!l.productId || !(l.qty > 0)) ? "border-rose-500 ring-2 ring-rose-500/40" : "border-white/10"}`}>
-                  {cek && (!l.productId || !(l.qty > 0)) && <p role="alert" className="text-xs font-semibold text-rose-500">⚠ {[!l.productId && "Pilih nama barang", !(l.qty > 0) && "Isi qty"].filter(Boolean).join(" · ")}</p>}
+                <div key={l.key ?? n} id={`baris-${n}`} className={`space-y-2 rounded-2xl border p-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_19rem] lg:items-start lg:gap-4 lg:space-y-0 ${cek && (!l.productId || !(l.qty > 0)) ? "border-rose-500 ring-2 ring-rose-500/40" : "border-white/10"}`}>
+                  {cek && (!l.productId || !(l.qty > 0)) && <p role="alert" className="col-span-full text-xs font-semibold text-rose-500">⚠ {[!l.productId && "Pilih nama barang", !(l.qty > 0) && "Isi qty"].filter(Boolean).join(" · ")}</p>}
                   <div className="flex items-start gap-2">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-500/20 text-xs">{n + 1}</span>
                     <p className="min-w-0 flex-1 break-words text-base font-semibold">{l.raw ?? "Baris tambahan"}</p>
                     <button className="shrink-0 px-1 text-xs text-rose-500" onClick={() => setLines(lines.filter((_, i) => i !== n))}>Hapus</button>
                   </div>
                   <ProductPicker products={lists.products} raw={l.name} value={l.productId} onPick={(productId) => edit(n, { productId })} />
+                  <div className="space-y-2">
                   <label className="flex items-center gap-2 text-sm">Qty
                     <input type="number" min="0" className={`${field} w-28`} value={l.qty ?? ""} onChange={(e) => edit(n, { qty: Number(e.target.value) })} />
                   </label>
@@ -207,13 +208,14 @@ export default function OrderPage() {
                     <button className="btn-ghost" onClick={() => sisip(n, [baris()])}>+ Baris di bawah</button>
                     <button className="btn-ghost" onClick={() => setVarian(n)}>+ Semua varian</button>
                   </div>
-                  {varian === n && <Varian products={lists.products} onTutup={() => setVarian(-1)} onTambah={(ids, qty) => {
+                  </div>
+                  {varian === n && <div className="col-span-full"><Varian products={lists.products} onTutup={() => setVarian(-1)} onTambah={(ids, qty) => {
                     const raw = l.raw;
                     const baru = ids.map((productId) => ({ ...baris(), raw, qty, productId }));
                     // kartu asal yang belum diisi digantikan oleh variannya
                     if (l.productId) sisip(n, baru); else setLines((x) => [...x.slice(0, n), ...baru, ...x.slice(n + 1)]);
                     setVarian(-1);
-                  }} />}
+                  }} /></div>}
                 </div>
               ))}
             </div>
@@ -258,7 +260,7 @@ export default function OrderPage() {
       {lists && tab === "harian" && <Harian lists={lists} versi={sync} awal={today()} onPesan={(text, gagal) => setToast({ text, gagal })} />}
       {lists && tab === "pending" && <Pending lists={lists} versi={sync} />}
       {toast && createPortal(
-        <div role="status" className={`fixed inset-x-4 bottom-28 z-[100] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.gagal ? "bg-rose-600" : "bg-emerald-600"}`}>
+        <div role="status" className={`fixed inset-x-4 bottom-28 sm:bottom-6 z-[100] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.gagal ? "bg-rose-600" : "bg-emerald-600"}`}>
           <span>{toast.gagal ? "✕" : "✓"} {toast.text}</span>
           <button aria-label="Tutup" onClick={() => setToast(null)}>×</button>
         </div>,
