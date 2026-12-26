@@ -53,33 +53,51 @@ export async function scan(table: string, columns = "*", where: Record<string, s
   }
 }
 
-/** Urutan mengikuti indeks (customer_id, product_id, transaction_date) supaya tidak menyisir seluruh tabel. */
-async function salesPage(customer: string, products: string[]) {
+const potong = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+/** Satu kueri untuk banyak toko sekaligus. `tanggal` kosong = seluruh riwayat. */
+async function salesPage(customers: string[], products: string[], tanggal?: string[]) {
   const out: Record<string, any>[] = [];
   for (let from = 0; ; from += 1000) {
-    const page = ok(await db().from("sales_source_rows").select("id, active, customer_id, product_id, transaction_date, quantity, sales_amount, original_unit, source_row_identifier").eq("customer_id", customer).in("product_id", products)
-      .order("product_id").order("transaction_date").order("id").range(from, from + 999));
+    let q = db().from("sales_source_rows").select("id, active, customer_id, product_id, transaction_date, quantity, sales_amount, original_unit, source_row_identifier").in("customer_id", customers).in("product_id", products);
+    if (tanggal) q = q.in("transaction_date", tanggal);
+    const page = ok(await q.order("customer_id").order("product_id").order("transaction_date").order("id").range(from, from + 999));
     out.push(...page);
     if (page.length < 1000) return out;
   }
 }
 
-/** Hanya penjualan toko + produk yang ada di order, bukan seluruh riwayat. */
+/** Item berharga hanya butuh penjualan pada tanggal order (untuk dicocokkan);
+ *  item tanpa harga butuh riwayat, untuk mencari harga terakhir. */
 export async function salesFor(orders: Record<string, any>[], items: Record<string, any>[]) {
-  const customerOf = new Map(orders.map((o) => [o.id, o.customer_id]));
-  const want = new Map<string, Set<string>>();
-  for (const i of items) {
-    const c = customerOf.get(i.order_id);
-    if (c && i.product_id) want.set(c, (want.get(c) ?? new Set()).add(i.product_id));
-  }
-  const list = [...want], out: Record<string, any>[] = [];
-  for (let i = 0; i < list.length; i += 15) {
-    const part = await Promise.all(list.slice(i, i + 15).map(async ([c, ids]) => {
-      const products = [...ids], rows: Record<string, any>[] = [];
-      for (let j = 0; j < products.length; j += 100) rows.push(...(await salesPage(c, products.slice(j, j + 100))));
-      return rows;
-    }));
-    out.push(...part.flat());
-  }
-  return out;
+  const head = new Map(orders.map((o) => [o.id, o]));
+  const kumpul = (list: Record<string, any>[]) => {
+    const m = new Map<string, { p: Set<string>; d: Set<string> }>();
+    for (const i of list) {
+      const o = head.get(i.order_id);
+      if (!o?.customer_id || !i.product_id) continue;
+      const x = m.get(o.customer_id) ?? { p: new Set<string>(), d: new Set<string>() };
+      x.p.add(i.product_id);
+      if (o.order_date) x.d.add(o.order_date);
+      m.set(o.customer_id, x);
+    }
+    return m;
+  };
+  const tugas: (() => Promise<Record<string, any>[]>)[] = [];
+  const susun = (m: ReturnType<typeof kumpul>, perTanggal: boolean) => {
+    for (const toko of potong([...m], 25)) {
+      const ids = toko.map(([c]) => c), mau = new Map(toko);
+      const tanggal = perTanggal ? [...new Set(toko.flatMap(([, x]) => [...x.d]))] : [];
+      for (const tg of perTanggal ? potong(tanggal, 60) : [undefined])
+        for (const pr of potong([...new Set(toko.flatMap(([, x]) => [...x.p]))], 100))
+          // buang pasangan toko+barang yang tidak diminta
+          tugas.push(async () => (await salesPage(ids, pr, tg)).filter((r) => mau.get(r.customer_id)!.p.has(r.product_id)));
+    }
+  };
+  const berharga = (i: Record<string, any>) => i.unit_price_snapshot != null && head.get(i.order_id)?.order_date;
+  susun(kumpul(items.filter(berharga)), true);
+  susun(kumpul(items.filter((i) => !berharga(i))), false);
+  const out = new Map<string, Record<string, any>>();
+  for (const kel of potong(tugas, 8)) for (const rows of await Promise.all(kel.map((t) => t()))) for (const r of rows) out.set(r.id, r);
+  return [...out.values()];
 }

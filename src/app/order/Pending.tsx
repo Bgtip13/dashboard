@@ -90,7 +90,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
         <AreaFilter id="area-pending" customers={lists.customers} value={area} onChange={setArea} />
       </div>
       {tampil.length > 0 && <PilihBanyak items={tampil} onSimpan={(ids, t) => ids.forEach((id) => catat(id, t))} />}
-      <div className="space-y-2">
+      <div className="order-grid">
       {!tampil.length && <p className="text-center text-sm text-slate-400">Tidak ada order yang belum terpenuhi.</p>}
       {mode === "alasan"
         ? group(tampil.map((i: any) => ({ ...i, sebab: (i.catatan || "Belum ada alasan").trim().toLowerCase() })), "sebab").map((a) => (

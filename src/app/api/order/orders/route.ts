@@ -39,10 +39,13 @@ export const GET = (req: Request) => handle(async () => {
     const rows = orders.length ? await scan("order_items", "*", { order_id: orders.map((o) => o.id) }) : [];
     const { results, luar } = compute([], [], jual, orders, rows);
     // harga acuan diambil dari riwayat toko
-    const lengkap = compute([], [], await salesFor(orders, rows), orders, rows).results;
+    // riwayat hanya diambil untuk barang yang belum punya harga tersimpan
+    const tanpa = rows.filter((x) => x.unit_price_snapshot == null);
+    const lengkap = compute([], [], await salesFor(orders, tanpa), orders, rows).results;
     const harga = new Map(lengkap.map((i) => [i.id, i.price]));
     const items = await beriEstimasi(results.map((i) => ({ ...i, price: harga.get(i.id) ?? null })));
-    return { items, luar, orderOf: Object.fromEntries(rows.map((x) => [x.id, x.order_id])) };
+    const namaToko = Object.fromEntries(jual.map((r) => [r.customer_id, r.customer_name_raw]));
+    return { items, luar, namaToko, orderOf: Object.fromEntries(rows.map((x) => [x.id, x.order_id])) };
   }
   const id = new URL(req.url).searchParams.get("id") ?? "";
   const orders = id ? ok(await db().from("orders").select("*").eq("customer_id", id).order("order_date", { ascending: false }).limit(200)) : [];

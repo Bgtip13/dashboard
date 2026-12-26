@@ -871,3 +871,15 @@ html.dark .page-monthly { --mx-fill:#dcf55f; }
 /* Nominal tidak boleh patah di tengah angka: kolom turun ke bawah bila sempit */
 .mx-money { grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); }
 .mx-money dd { overflow-wrap:normal; white-space:nowrap; }
+
+/* CRM Order: lebar mengikuti layar seperti menu lain; layar lebar diisi kolom, bukan baris yang direntangkan */
+.order-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:.6rem; align-items:start; }
+@media (min-width:1024px) {
+  .page-redesign.module-workspace.page-order { font-size:clamp(1.05rem,.55vw + .7rem,1.25rem); }
+  .page-order .text-xs, .page-order [class~="text-[11px]"] { font-size:.875em; line-height:1.45; }
+  .page-order .text-sm { font-size:1em; line-height:1.55; }
+  .page-order .lbl { font-size:.8em; }
+  .page-order .seg button, .page-order .btn-ink, .page-order .btn-ghost { font-size:.95em; }
+}
+@media (min-width:1280px) { .order-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; } .order-grid > p { grid-column:1/-1; } }
+@media (min-width:2200px) { .order-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }

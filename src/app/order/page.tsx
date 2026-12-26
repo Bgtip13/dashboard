@@ -96,12 +96,17 @@ export default function OrderPage() {
     }
   };
   useEffect(() => {
+    if (!simpanan.lists) try { simpanan.lists = JSON.parse(localStorage.getItem("pcp-order-lists") ?? "null"); } catch { /* diabaikan */ }
     if (simpanan.lists) Promise.resolve().then(() => { setLists(simpanan.lists); setMsg(""); });
     ambilPending().catch(() => {});
     api("master", { action: "lists" }).then((l) => { setLists(l); setMsg(""); if (l.masterError) setToast({ text: l.masterError, gagal: true }); }).catch((e) => setMsg(e.message));
     api("sync").then((r) => setSync(`Data penjualan: ${jam(r.last)}`)).catch(() => {});
   }, []);
-  useEffect(() => { if (lists) simpanan.lists = lists; }, [lists]);
+  useEffect(() => {
+    if (!lists) return;
+    simpanan.lists = lists;
+    try { localStorage.setItem("pcp-order-lists", JSON.stringify(lists)); } catch { /* penyimpanan penuh */ }
+  }, [lists]);
   useEffect(() => {
     let aktif = true; // jawaban lama diabaikan bila toko sudah berganti
     if (toko) api(`orders?id=${toko}`).then((r) => { if (aktif) setHasil(r); }).catch((e) => { if (aktif) setToast({ text: `Gagal memuat order: ${e.message}. Pilih toko lagi.`, gagal: true }); });
@@ -175,7 +180,7 @@ export default function OrderPage() {
   });
 
   return (
-    <div className="page-redesign module-workspace relative space-y-5 py-5 sm:py-7">
+    <div className="page-redesign module-workspace page-order relative space-y-5 py-5 sm:py-7">
       <PageHeader crumb="CRM / Order" title="Order Toko" sub={sync || msg || "Order WhatsApp dan realisasinya"}>
         <button className="btn-ink" disabled={sync.startsWith("Mengambil")} onClick={() => perbarui()}>{sync.startsWith("Mengambil") ? "Menyinkronkan…" : "↻ Sinkron"}</button>
       </PageHeader>

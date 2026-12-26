@@ -9,9 +9,9 @@ export const rp = (x: number) => "Rp" + Math.round(x).toLocaleString("id-ID");
 export const estimasi = (a: any[], k: "qty" | "fulfilled" | "pending" = "pending") => a.reduce((s, i) => s + (i.estimasi ? i.price * i[k] : 0), 0);
 export const teksEstimasi = (a: any[]) => (estimasi(a) ? ` + estimasi ${rp(estimasi(a))}` : "");
 
-export function AreaFilter({ id, customers, value, onChange }: { id: string; customers: any[]; value: string; onChange: (v: string) => void }) {
-  const areas = [...new Set(customers.map((c) => String(c.area ?? "").trim().toUpperCase()).filter(Boolean))].sort();
-  return <FilterPills id={id} size="sm" className="w-fit max-w-full" value={value} onChange={onChange} items={[{ key: "", label: "Semua area" }, ...areas.map((a) => ({ key: a, label: a }))]} />;
+const AREA = ["SOLO", "DIY", "SEMARANG"];
+export function AreaFilter({ id, value, onChange }: { id: string; customers?: any[]; value: string; onChange: (v: string) => void }) {
+  return <FilterPills id={id} size="sm" className="w-fit max-w-full" value={value} onChange={onChange} items={[{ key: "", label: "Semua Area" }, ...AREA.map((a) => ({ key: a, label: a }))]} />;
 }
 export const diArea = (c: any, area: string) => !area || String(c?.area ?? "").trim().toUpperCase() === area;
 

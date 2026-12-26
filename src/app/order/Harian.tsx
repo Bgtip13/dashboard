@@ -13,20 +13,6 @@ import { Pick } from "./Pick";
 const box = "rounded-2xl border border-white/10 bg-white/[0.04] p-3";
 const sum = (a: any[], f: (i: any) => number) => a.reduce((s, i) => s + f(i), 0);
 
-function Luar({ data, toko, produk, cari }: { data: any[]; toko: Map<string, string>; produk: Map<string, any>; cari: string[] }) {
-  const a = data.map((x) => ({ ...x, toko: toko.get(x.customerId) ?? "?", barang: produk.get(x.productId)?.name ?? "?" })).filter((x) => cari.every((k) => norm(`${x.toko} ${x.barang}`).includes(k)));
-  if (!a.length) return null;
-  return (
-    <details className={box}>
-      <summary className="cursor-pointer text-sm font-semibold">▸ Di Luar Order WhatsApp · qty {sum(a, (x) => x.qty).toLocaleString("id-ID")} · {rp(sum(a, (x) => x.amount))}</summary>
-      <div className="mt-2 max-h-96 overflow-y-auto">
-        {a.slice(0, 500).map((x) => <p key={x.saleId} className="border-b border-white/10 py-1.5 text-sm"><b>{x.toko}</b> · {x.barang} · {x.qty} <span className="text-xs text-emerald-600">Terealisasi{x.jenis === "LEBIH" ? " (kelebihan order)" : ""}</span></p>)}
-        {a.length > 500 && <p className="py-2 text-xs text-slate-400">500 dari {a.length} baris. Persempit lewat pencarian.</p>}
-      </div>
-    </details>
-  );
-}
-
 export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: string; awal: string; onPesan: (text: string, gagal?: boolean) => void }) {
   const [ubah, setUbah] = useState({ id: "", tanggal: "" });
   const [ulang, setUlang] = useState(0);
@@ -72,7 +58,19 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
   const kata = norm(cari).split(" ").filter(Boolean);
   const dasar = semua.filter((i) => (!brand || i.brand === brand) && (!kategori || i.kategori === kategori) && kata.every((k) => norm(`${i.toko} ${i.barang} ${i.brand}`).includes(k)));
   const tampil = dasar.filter((i) => status === "semua" || (status === "sudah" ? i.fulfilled > 0 : i.pending > 0));
-  const pilihan = (k: string) => [...new Set<string>(semua.map((i) => i[k]))].map((x) => ({ id: x, name: x }));
+  // di luar order: semua toko yang bertransaksi pada tanggal terpilih
+  const namaToko = (c: string) => toko.get(c) ?? data?.namaToko?.[c] ?? "Toko belum terdaftar";
+  const gabung = new Map<string, any>();
+  for (const x of data?.tanggal === tanggal && status !== "belum" ? data.luar : []) {
+    if (x.date !== tanggal) continue;
+    const p = produk.get(x.productId), k = `${x.customerId}|${x.productId}`;
+    const r = gabung.get(k) ?? { key: k, customerId: x.customerId, barang: p?.name ?? "?", brand: p?.brand || "Tanpa brand", kategori: p?.category || "Tanpa kategori", toko: namaToko(x.customerId), qty: 0, amount: 0 };
+    r.qty += x.qty;
+    r.amount += x.amount;
+    gabung.set(k, r);
+  }
+  const luar = [...gabung.values()].filter((i) => (!brand || i.brand === brand) && (!kategori || i.kategori === kategori) && kata.every((k) => norm(`${i.toko} ${i.barang} ${i.brand}`).includes(k)));
+  const pilihan = (k: string) => [...new Set<string>([...semua, ...gabung.values()].map((i) => i[k]))].map((x) => ({ id: x, name: x }));
 
   return (
     <div className="space-y-3">
@@ -88,19 +86,19 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
         <Pick options={pilihan("kategori")} value={kategori} placeholder="Semua kategori" onPick={setKategori} />
       </div>
       <FilterPills id="harian-status" size="sm" className="w-fit" value={status} onChange={setStatus} items={[{ key: "semua", label: "Semua" }, { key: "sudah", label: "Terealisasi" }, { key: "belum", label: "Belum" }]} />
-      <Luar data={data?.tanggal === tanggal ? data.luar : []} toko={toko} produk={produk} cari={kata} />
       {galat && <p className="text-sm text-rose-500">{galat}</p>}
       {!galat && data?.tanggal !== tanggal && <p className="text-sm text-slate-400">Memuat…</p>}
-      {data?.tanggal === tanggal && !tampil.length && <p className="text-center text-sm text-slate-400">Tidak ada data.</p>}
-      {tampil.length > 0 && <div className="flex justify-end"><button className="text-sm underline" onClick={() => setBuka((x) => !x)}>{buka ? "Tutup semua" : "Buka semua"}</button></div>}
-      <div className="space-y-2">
-      {[...new Set(tampil.map((i) => i.customerId))].map((c) => {
+      {data?.tanggal === tanggal && !tampil.length && !luar.length && <p className="text-center text-sm text-slate-400">Tidak ada data.</p>}
+      {(tampil.length > 0 || luar.length > 0) && <div className="flex justify-end"><button className="text-sm underline" onClick={() => setBuka((x) => !x)}>{buka ? "Tutup semua" : "Buka semua"}</button></div>}
+      <div className="order-grid">
+      {[...new Set([...tampil, ...luar].map((i) => i.customerId))].map((c) => {
         const g = tampil.filter((i) => i.customerId === c);
+        const lg = luar.filter((i) => i.customerId === c);
         return (
           <details key={`${c}-${buka}`} open={buka} className={box}>
             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span className="font-semibold">▸ {g[0].toko}</span>
-              <span className="text-xs text-slate-400">{g.length} barang · <b className="text-emerald-600">{rp(sum(g, (i) => (i.estimasi ? 0 : i.price ?? 0) * i.fulfilled))}</b> terealisasi · <b className="text-amber-600">{rp(sum(g, (i) => (i.estimasi ? 0 : i.price ?? 0) * i.pending))}</b> belum{teksEstimasi(g)}</span>
+              <span className="font-semibold">▸ {namaToko(c)}</span>
+              <span className="text-xs text-slate-400">{g.length + lg.length} barang{g.length > 0 && <> · <b className="text-emerald-600">{rp(sum(g, (i) => (i.estimasi ? 0 : i.price ?? 0) * i.fulfilled))}</b> terealisasi · <b className="text-amber-600">{rp(sum(g, (i) => (i.estimasi ? 0 : i.price ?? 0) * i.pending))}</b> belum{teksEstimasi(g)}</>}{lg.length > 0 && <> · <b className="text-sky-600">{rp(sum(lg, (i) => i.amount))}</b> di luar order</>}</span>
             </summary>
             {[...new Set<string>(g.map((i) => data.orderOf[i.id]))].map((id, n, semuaId) => ubah.id === id ? (
               <div key={id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -109,14 +107,21 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
                 <button className="btn-ghost" onClick={() => setUbah({ id: "", tanggal: "" })}>Batal</button>
               </div>
             ) : <button key={id} className="mr-3 mt-1 text-xs underline" onClick={() => setUbah({ id, tanggal })}>✎ Ubah tanggal{semuaId.length > 1 ? ` order ${n + 1}` : ""}</button>)}
-            <div className="mt-3 hidden grid-cols-[minmax(0,1fr)_6rem_7rem_6rem] gap-3 border-b border-white/10 pb-1 text-xs text-slate-400 lg:grid">
+            {g.length > 0 && <div className="mt-3 hidden grid-cols-[minmax(0,1fr)_6rem_7rem_6rem] gap-3 border-b border-white/10 pb-1 text-xs text-slate-400 lg:grid">
               <span>Barang</span><span className="text-right">Order</span><span className="text-right">Terealisasi</span><span className="text-right">Belum</span>
-            </div>
+            </div>}
             {[...g].sort((a, b) => a.barang.localeCompare(b.barang)).map((i) => (
               <div key={i.id} className="grid grid-cols-3 gap-x-3 border-b border-white/10 py-2 text-sm last:border-0 lg:grid-cols-[minmax(0,1fr)_6rem_7rem_6rem] lg:items-center">
                 <p className="col-span-3 flex items-center gap-2 lg:col-span-1"><BrandLogo brand={i.brand} size={22} /><span className="min-w-0 break-words">{i.barang}</span></p>
                 {([["Order", i.qty, ""], ["Terealisasi", i.fulfilled, "text-emerald-600"], ["Belum", i.pending, "text-amber-600"]] as const).map(([l, v, w]) => <p key={l} className={`tabular-nums lg:text-right ${w}`}><span className="mr-1 text-xs text-slate-400 lg:hidden">{l}</span><b>{v}</b></p>)}
                 {(i.pending > 0 || i.catatan) && <div className="col-span-full"><Alasan ids={[i.id]} awal={i.catatan} /></div>}
+              </div>
+            ))}
+            {lg.map((i) => (
+              <div key={i.key} className="flex flex-wrap items-center gap-2 border-b border-white/10 py-2 text-sm last:border-0">
+                <BrandLogo brand={i.brand} size={22} /><span className="min-w-0 break-words">{i.barang}</span>
+                <span className="rounded-full bg-sky-500/20 px-2 text-xs">Di luar order WhatsApp</span>
+                <b className="ml-auto tabular-nums">{i.qty.toLocaleString("id-ID")}</b>
               </div>
             ))}
           </details>
