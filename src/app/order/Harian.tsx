@@ -112,14 +112,14 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
             </div>}
             {[...g].sort((a, b) => a.barang.localeCompare(b.barang)).map((i) => (
               <div key={i.id} className="grid grid-cols-3 gap-x-3 border-b border-white/10 py-2 text-sm last:border-0 lg:grid-cols-[minmax(0,1fr)_6rem_7rem_6rem] lg:items-center">
-                <p className="col-span-3 flex items-center gap-2 lg:col-span-1"><BrandLogo brand={i.brand} size={22} /><span className="min-w-0 break-words">{i.barang}</span></p>
+                <p className="col-span-3 flex items-center gap-2 lg:col-span-1"><BrandLogo brand={i.brand} size={28} /><span className="min-w-0 break-words">{i.barang}</span></p>
                 {([["Order", i.qty, ""], ["Terealisasi", i.fulfilled, "text-emerald-600"], ["Belum", i.pending, "text-amber-600"]] as const).map(([l, v, w]) => <p key={l} className={`tabular-nums lg:text-right ${w}`}><span className="mr-1 text-xs text-slate-400 lg:hidden">{l}</span><b>{v}</b></p>)}
                 {(i.pending > 0 || i.catatan) && <div className="col-span-full"><Alasan ids={[i.id]} awal={i.catatan} /></div>}
               </div>
             ))}
             {lg.map((i) => (
               <div key={i.key} className="flex flex-wrap items-center gap-2 border-b border-white/10 py-2 text-sm last:border-0">
-                <BrandLogo brand={i.brand} size={22} /><span className="min-w-0 break-words">{i.barang}</span>
+                <BrandLogo brand={i.brand} size={28} /><span className="min-w-0 break-words">{i.barang}</span>
                 <span className="rounded-full bg-sky-500/20 px-2 text-xs">Di luar order WhatsApp</span>
                 <b className="ml-auto tabular-nums">{i.qty.toLocaleString("id-ID")}</b>
               </div>

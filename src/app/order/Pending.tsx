@@ -33,7 +33,7 @@ function Lipat({ judul, info, children }: { judul: React.ReactNode; info: React.
   );
 }
 
-const Logo = ({ brand, teks }: { brand: string; teks: string }) => <span className="flex items-center gap-2"><BrandLogo brand={brand} size={24} />{teks}</span>;
+const Logo = ({ brand, teks }: { brand: string; teks: string }) => <span className="flex items-center gap-2"><BrandLogo brand={brand} size={28} />{teks}</span>;
 
 /** Tingkat brand sebelum rincian barang. */
 const PerBrand = ({ a, children }: { a: any[]; children: (isi: any[]) => React.ReactNode }) => group(a, "brandNama").map((b) => (

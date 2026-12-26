@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any -- data API order */
 import { useEffect, useState } from "react";
+import BrandLogo from "@/components/BrandLogo";
 import DateRangePicker from "@/components/DateRangePicker";
 import { sebelumnya, total } from "@/lib/order/laporan";
 import { ambilPending } from "./data";
@@ -28,7 +29,7 @@ function Cabang({ items, level }: { items: any[]; level: number }) {
         const daun = level === TINGKAT.length - 1, aktif = buka.includes(k);
         const isi = (
           <>
-            <span className="min-w-0 break-words">{!daun && <span aria-hidden className="mr-2">{aktif ? "▾" : "▸"}</span>}<span className="font-medium">{a[0][kunci]}</span><span className="ml-2 text-xs text-slate-400">{jenis}{daun ? ` · ${a[0].area} · ${[...new Set(a.map((i) => tgl(i.orderDate)))].join(", ")}` : ""}</span></span>
+            <span className="min-w-0 break-words">{!daun && <span aria-hidden className="mr-2">{aktif ? "▾" : "▸"}</span>}{(kunci === "merek" || kunci === "produk") && <span className="mr-2 inline-block align-middle"><BrandLogo brand={a[0].merek} size={28} /></span>}<span className="font-medium">{a[0][kunci]}</span><span className="ml-2 text-xs text-slate-400">{jenis}{daun ? ` · ${a[0].area} · ${[...new Set(a.map((i) => tgl(i.orderDate)))].join(", ")}` : ""}</span></span>
             <span className="shrink-0 text-right tabular-nums">{angka(t.pending)} qty<span className="block text-xs text-slate-400">{rp(t.hilang)}</span></span>
           </>
         );
@@ -76,7 +77,7 @@ export function Laporan({ lists, versi }: { lists: any; versi: string }) {
         <p className="font-semibold">Alasan belum terpenuhi</p>
         <p className="mb-2 text-sm text-slate-400">Potensi {rp(a.hilang)}, termasuk harga estimasi.</p>
         {!pending.length && <p className="text-sm text-slate-400">Tidak ada pending pada area dan tanggal ini.</p>}
-        <div className="order-grid !gap-x-8 !gap-y-0"><Cabang key={`${area}|${dari}|${sampai}`} items={pending} level={0} /></div>
+        <Cabang key={`${area}|${dari}|${sampai}`} items={pending} level={0} />
       </div>
     </div>
   );
