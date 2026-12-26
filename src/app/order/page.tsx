@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
+import { cekDuplikat } from "@/lib/order/reminder";
 import { norm } from "@/lib/order/engine";
 import { DateInput } from "./DateInput";
 import { OrderList } from "./OrderList";
@@ -12,6 +13,8 @@ import { Pending } from "./Pending";
 import { ambilPending, buangCache, simpanan } from "./data";
 import { Kosong, Ringkasan } from "./Ringkasan";
 import { Revisi } from "./Revisi";
+import { Reminder } from "./Reminder";
+import { Laporan } from "./Laporan";
 import { Harian } from "./Harian";
 import { LineEditor } from "./LineEditor";
 import { Pick } from "./Pick";
@@ -85,7 +88,7 @@ export default function OrderPage() {
       const log = await api("sync", {});
       buangCache();
       setSync(`Data penjualan: ${jam(new Date().toISOString())}`);
-      setToast({ text: `Sinkronisasi selesai: ${log.rows_new} baris baru, ${log.rows_updated} diperbarui, ${log.tambahan} barang masuk ke order otomatis.${log.tambahanGagal ? ` Tambah otomatis gagal: ${log.tambahanGagal}` : ""}`, gagal: !!log.tambahanGagal });
+      setToast({ text: `Sinkronisasi selesai: ${log.rows_new} baris baru, ${log.rows_updated} diperbarui.` });
       setLists(await api("master", { action: "lists" }));
     } catch (e) {
       setSync("Gagal sinkron");
@@ -144,6 +147,9 @@ export default function OrderPage() {
   };
 
   const simpan = () => run(async () => {
+    const lama = await api(`orders?id=${form.customerId}`);
+    const d = cekDuplikat(lama.orders, lama.rawItems, form.orderDate, lines.map((l) => l.productId).filter(Boolean));
+    if (d.barangSama && !window.confirm(`Kemungkinan order duplikat: ${d.barangSama} barang sudah ada di ${d.jumlahOrder} order toko ini pada tanggal tersebut. Tetap simpan sebagai Order #${d.jumlahOrder + 1}?`)) return;
     await api("orders", { ...form, rawMessage: blocks[0], items: lines.map((l) => ({ productId: l.mix ? null : l.productId, rawName: l.mix ? l.label || l.raw || "Mix" : l.name, qty: l.qty, unit: l.unit })) });
     // ingat koreksi di latar belakang supaya layar tidak menunggu
     const head = blocks[0].match(/^\s*order\s+([^:\n]+)/i)?.[1]?.trim();
@@ -173,7 +179,7 @@ export default function OrderPage() {
       <PageHeader crumb="CRM / Order" title="Order Toko" sub={sync || msg || "Order WhatsApp dan realisasinya"}>
         <button className="btn-ink" disabled={sync.startsWith("Mengambil")} onClick={() => perbarui()}>{sync.startsWith("Mengambil") ? "Menyinkronkan…" : "↻ Sinkron"}</button>
       </PageHeader>
-      <FilterPills id="order-tab" size="sm" className="w-full !flex-nowrap overflow-x-auto sm:w-fit [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:!px-1 max-sm:[&>*]:!text-xs sm:[&>*]:!px-6" value={tab} onChange={setTab} items={[{ key: "ringkasan", label: "Ringkasan" }, { key: "input", label: "Input" }, { key: "cek", label: "Cek" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Harian" }, { key: "revisi", label: perlu ? `Revisi (${perlu})` : "Revisi" }]} />
+      <FilterPills id="order-tab" size="sm" className="w-full !flex-nowrap overflow-x-auto sm:w-fit [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:!px-1 max-sm:[&>*]:!text-xs sm:[&>*]:!px-6" value={tab} onChange={setTab} items={[{ key: "ringkasan", label: "Ringkasan" }, { key: "input", label: "Input" }, { key: "cek", label: "Cek" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Harian" }, { key: "reminder", label: "Reminder" }, { key: "laporan", label: "Laporan" }, { key: "revisi", label: perlu ? `Revisi (${perlu})` : "Revisi" }]} />
       {msg && <p className="text-sm text-slate-400">{msg}</p>}
 
       {lists && tab === "input" && (
@@ -230,6 +236,8 @@ export default function OrderPage() {
       {lists && tab === "ringkasan" && <Ringkasan lists={lists} versi={sync} onBuka={setTab} />}
       {!lists && <div className="h-48 animate-pulse rounded-[1.6rem] border border-white/10 bg-white/[0.04]" />}
       {lists && tab === "revisi" && <Revisi lists={lists} versi={sync} onPesan={(text, gagal) => setToast({ text, gagal })} />}
+      {lists && tab === "reminder" && <Reminder lists={lists} versi={sync} />}
+      {lists && tab === "laporan" && <Laporan lists={lists} versi={sync} />}
       {lists && tab === "harian" && <Harian lists={lists} versi={sync} awal={today()} onPesan={(text, gagal) => setToast({ text, gagal })} />}
       {lists && tab === "pending" && <Pending lists={lists} versi={sync} />}
       {toast && createPortal(

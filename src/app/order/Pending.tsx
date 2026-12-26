@@ -6,6 +6,7 @@ import { FilterPills, FilterSearch } from "@/components/FilterBar";
 import { norm } from "@/lib/order/engine";
 import { AreaFilter, diArea, Nominal, rp, teksEstimasi } from "./Nilai";
 import { ambilPending } from "./data";
+import { PilihBanyak } from "./PilihBanyak";
 import { Alasan } from "./Alasan";
 import { tgl } from "./DateInput";
 
@@ -88,6 +89,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
         <FilterPills id="pending-mode" size="sm" className="w-fit" value={mode} onChange={setMode} items={[{ key: "toko", label: "Per Toko" }, { key: "barang", label: "Per Barang" }, { key: "alasan", label: "Per Alasan" }]} />
         <AreaFilter id="area-pending" customers={lists.customers} value={area} onChange={setArea} />
       </div>
+      {tampil.length > 0 && <PilihBanyak items={tampil} onSimpan={(ids, t) => ids.forEach((id) => catat(id, t))} />}
       <div className="space-y-2">
       {!tampil.length && <p className="text-center text-sm text-slate-400">Tidak ada order yang belum terpenuhi.</p>}
       {mode === "alasan"

@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any -- baris order */
 import { useState } from "react";
+import { Ikon } from "./Ikon";
 import { ProductPicker } from "./ProductPicker";
 import { Varian } from "./Varian";
 
@@ -25,7 +26,7 @@ export function LineEditor({ lines, setLines, products, cek, idPrefix = "baris" 
             {salah && <p role="alert" className="text-xs font-semibold text-rose-500">⚠ {[!l.productId && !l.mix && "Pilih nama barang", !(l.qty > 0) && "Isi qty"].filter(Boolean).join(" · ")}</p>}
             <div className="flex items-start justify-between gap-2">
               <p className="min-w-0 break-words font-semibold">{n + 1}. {l.raw && l.raw !== "(manual)" ? l.raw : "Baris tambahan"}</p>
-              <button type="button" className="shrink-0 text-xs text-rose-500" onClick={() => setLines((x) => x.filter((y) => y.key !== l.key))}>Hapus</button>
+              <Ikon nama="hapus" label="Hapus baris" bahaya onClick={() => { if (window.confirm("Hapus baris ini?")) setLines((x) => x.filter((y) => y.key !== l.key)); }} />
             </div>
             <div className="space-y-2 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-4 lg:space-y-0">
               <div className="space-y-2">
@@ -36,8 +37,8 @@ export function LineEditor({ lines, setLines, products, cek, idPrefix = "baris" 
               <div className="space-y-2">
                 <label className="flex items-center gap-2 text-sm">Qty<input type="number" min="0" className={`${field} w-28`} value={l.qty ?? ""} onChange={(e) => edit(l.key, { qty: Number(e.target.value) })} /></label>
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <button type="button" className="btn-ghost" onClick={() => sisip(l.key, [barisBaru()])}>+ Baris di bawah</button>
-                  <button type="button" className="btn-ghost" onClick={() => setVarian(l.key)}>+ Semua varian</button>
+                  <Ikon nama="baris" label="Tambah baris di bawah" onClick={() => sisip(l.key, [barisBaru()])} />
+                  <Ikon nama="varian" label="Tambah semua varian" onClick={() => setVarian(l.key)} />
                 </div>
               </div>
             </div>

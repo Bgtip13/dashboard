@@ -59,46 +59,47 @@ export function priceAt(sales: Sale[], item: Pick<Item, "customerId" | "productI
   return { status: "VALUED" as const, price: Math.round((sources[0].amount / sources[0].qty) * 100) / 100, date, sources };
 }
 
-/* ---------- rekonsiliasi FIFO ---------- */
+/* ---------- rekonsiliasi: toko + tanggal + produk ---------- */
+export type Luar = { saleId: string; customerId: string; productId: string; date: string; qty: number; amount: number; jenis: "LEBIH" | "LUAR" };
+const kunci = (c: string, p: string, d: string) => `${c}|${p}|${d}`;
+
 export function reconcile(items: Item[], sales: Sale[]) {
-  const unique = [...new Map(sales.map((s) => [s.id, s])).values()]
-    .filter((s) => s.date && s.qty > 0).sort((a, b) => cmp([a.date, a.id], [b.date, b.id]));
-  const left = new Map(unique.map((s) => [s.id, s.qty]));
+  const unique = [...new Map(sales.map((s) => [s.id, s])).values()].filter((s) => s.date && s.qty > 0).sort((a, b) => cmp([a.date, a.id], [b.date, b.id]));
+  const sisa = new Map(unique.map((s) => [s.id, s.qty]));
+  const jual = new Map<string, Sale[]>();
+  for (const s of unique) { const k = kunci(s.customerId, s.productId, s.date); jual.set(k, [...(jual.get(k) ?? []), s]); }
   const allocations: Allocation[] = [];
-  const results = [...items].sort((a, b) => cmp([a.orderDate, a.createdAt, a.id], [b.orderDate, b.createdAt, b.id])).map((it) => {
-    let pending = it.qty, unitProblem = !it.unit;
-    for (const s of unique) {
-      if (it.cancelled || pending <= 0) break;
-      if (!same(s, it) || s.date < it.orderDate) continue;
-      if (!it.unit || s.unit !== it.unit) { unitProblem = true; continue; }
-      const q = Math.min(pending, left.get(s.id)!);
-      if (q <= 0) continue;
-      left.set(s.id, round(left.get(s.id)! - q));
-      pending = round(pending - q);
-      allocations.push({ itemId: it.id, saleId: s.id, date: s.date, qty: q, amount: (s.amount / s.qty) * q });
+  const dipesan = new Map<string, number>();
+  // urutan FIFO hanya pembukuan internal; status dan angka gabungan dihitung per grup
+  const dasar = [...items].sort((a, b) => cmp([a.orderDate, a.createdAt, a.id], [b.orderDate, b.createdAt, b.id])).map((it) => {
+    const k = it.customerId && it.productId ? kunci(it.customerId, it.productId, it.orderDate) : "";
+    let pending = it.qty;
+    if (k && !it.cancelled) {
+      dipesan.set(k, round((dipesan.get(k) ?? 0) + it.qty));
+      for (const s of jual.get(k) ?? []) {
+        const q = Math.min(pending, sisa.get(s.id)!);
+        if (q <= 0 || s.unit !== it.unit) continue;
+        sisa.set(s.id, round(sisa.get(s.id)! - q));
+        pending = round(pending - q);
+        allocations.push({ itemId: it.id, saleId: s.id, date: s.date, qty: q, amount: (s.amount / s.qty) * q });
+      }
     }
-    const status = it.cancelled ? "CANCELLED" : !it.customerId ? "CUSTOMER_REVIEW" : !it.productId ? "PRODUCT_REVIEW"
-      : unitProblem ? "UNIT_REVIEW" : pending === 0 ? "FULFILLED" : pending < it.qty ? "PARTIAL" : "WAITING";
-    return { ...it, qtyAwal: undefined as number | undefined, fulfilled: round(it.qty - pending), pending, status };
+    return { it, k, pending };
   });
-  // penjualan lebih besar dari order: order mengikuti qty penjualan pada tanggal pemenuhannya
-  for (const r of results) {
-    if (r.status !== "FULFILLED") continue;
-    const milik = allocations.filter((a) => a.itemId === r.id);
-    const akhir = milik.reduce((d, a) => (a.date > d ? a.date : d), "");
-    for (const s of unique) {
-      const q = left.get(s.id)!;
-      if (q <= 0 || s.date !== akhir || !same(s, r) || s.unit !== r.unit) continue;
-      left.set(s.id, 0);
-      const ada = milik.find((a) => a.saleId === s.id), nilai = (s.amount / s.qty) * q;
-      if (ada) { ada.qty = round(ada.qty + q); ada.amount += nilai; }
-      else allocations.push({ itemId: r.id, saleId: s.id, date: s.date, qty: q, amount: nilai });
-      r.qtyAwal ??= r.qty;
-      r.qty = round(r.qty + q);
-      r.fulfilled = round(r.fulfilled + q);
-    }
-  }
-  return { results, allocations };
+  const results = dasar.map(({ it, k, pending }) => {
+    const grupOrder = dipesan.get(k) ?? it.qty;
+    const terjual = round((jual.get(k) ?? []).reduce((n, s) => n + s.qty, 0));
+    const grupRealisasi = Math.min(grupOrder, terjual);
+    const status = it.cancelled ? "CANCELLED" : !it.customerId ? "CUSTOMER_REVIEW" : !it.productId ? "PRODUCT_REVIEW" : !it.unit ? "UNIT_REVIEW"
+      : grupRealisasi >= grupOrder ? "FULFILLED" : grupRealisasi > 0 ? "PARTIAL" : "WAITING";
+    return { ...it, fulfilled: round(it.qty - pending), pending, status, grupOrder, grupRealisasi, lebih: round(Math.max(0, terjual - grupOrder)) };
+  });
+  // penjualan yang tidak terpakai order: kelebihan qty atau tanpa order sama sekali
+  const luar: Luar[] = unique.filter((s) => sisa.get(s.id)! > 0).map((s) => ({
+    saleId: s.id, customerId: s.customerId, productId: s.productId, date: s.date, qty: sisa.get(s.id)!, amount: (s.amount / s.qty) * sisa.get(s.id)!,
+    jenis: dipesan.has(kunci(s.customerId, s.productId, s.date)) ? "LEBIH" : "LUAR",
+  }));
+  return { results, allocations, luar };
 }
 
 /* ---------- lost sales ---------- */

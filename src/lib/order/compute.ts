@@ -16,7 +16,7 @@ export function toSales(products: any[], convs: any[], rows: any[]) {
 export function compute(products: any[], convs: any[], salesRows: any[], orders: any[], rows: any[]) {
   const { base, sales } = toSales(products, convs, salesRows);
   const head = new Map(orders.map((o) => [o.id, o]));
-  const items: Item[] = rows.map((r) => {
+  const items: Item[] = rows.filter((r) => r.raw_product_name !== "Otomatis dari penjualan").map((r) => {
     const o = head.get(r.order_id)!;
     const c = convert(Number(r.ordered_qty));
     const it = { catatan: (r.alasan ?? null) as string | null, label: r.raw_product_name as string, id: r.id, customerId: o.customer_id, productId: r.product_id, orderDate: o.order_date, createdAt: o.created_at, qty: c?.qty ?? Number(r.ordered_qty), unit: c?.unit ?? null, cancelled: o.status === "CANCELLED" || r.status === "CANCELLED" };

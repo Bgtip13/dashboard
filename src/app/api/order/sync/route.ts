@@ -1,15 +1,19 @@
 import { fetchProdukBulan } from "@/lib/produk";
 import { toUnit } from "@/lib/order/engine";
-import { tambahDariPenjualan } from "@/lib/order/tambahan";
 import { persist } from "@/lib/order/persist";
 import { lupakanMaster, pencariToko } from "@/lib/order/toko";
 import { all, db, handle, ok, scan } from "@/lib/order/server";
 
 export const maxDuration = 300;
 
-export const GET = () => handle(async () => ({ last: ok(await db().from("sync_logs").select("created_at").order("created_at", { ascending: false }).limit(1))[0]?.created_at }));
+export const GET = () => handle(async () => ({ last: ok(await db().from("sync_logs").select("created_at").in("status", ["OK", "SEBAGIAN"]).order("created_at", { ascending: false }).limit(1))[0]?.created_at }));
 
 export const POST = () => handle(async (user) => {
+  // cegah dua sinkron berjalan bersamaan (tombol ditekan dua kali atau dua pengguna)
+  const jalan = ok(await db().from("sync_logs").select("id").eq("status", "BERJALAN").gte("created_at", new Date(Date.now() - 300_000).toISOString()).limit(1));
+  if (jalan.length) throw new Error("Sinkron lain sedang berjalan. Tunggu beberapa menit.");
+  const kunci = ok(await db().from("sync_logs").insert({ status: "BERJALAN", created_by: user }).select("id").single()).id;
+  try {
   lupakanMaster(); // tombol sinkron juga membaca ulang MASTER_TOKO
   // rutin hanya bulan berjalan (tanggal 1-7 ikut bulan lalu); semua bulan bila database masih kosong
   const kosong = !ok(await db().from("sales_source_rows").select("id").limit(1)).length;
@@ -61,10 +65,11 @@ export const POST = () => handle(async (user) => {
   const gone = stored.filter((x) => x.active && sheets.has(x.source_sheet) && !current.has(x.source_row_identifier)).map((x) => x.id);
   for (let i = 0; i < gone.length; i += 200) ok(await db().from("sales_source_rows").update({ active: false }).in("id", gone.slice(i, i + 200)).select("id"));
   const log = { rows_read: rows.length, rows_new: baru, rows_updated: ubah, rows_invalid: invalid, rows_removed: gone.length, status: sheet.catatan.length ? "SEBAGIAN" : "OK", message: sheet.catatan.join("; "), created_by: user };
-  ok(await db().from("sync_logs").insert(log).select("id"));
-  // gagal menambah tidak boleh menggagalkan sinkron
-  let tambahan = 0, tambahanGagal = "";
-  try { tambahan = await tambahDariPenjualan(user); } catch (e) { console.error(e); tambahanGagal = (e as Error).message; }
+  ok(await db().from("sync_logs").update(log).eq("id", kunci).select("id"));
   await persist(user);
-  return { ...log, tambahan, tambahanGagal };
+  return log;
+  } catch (e) {
+    await db().from("sync_logs").update({ status: "GAGAL", message: (e as Error).message }).eq("id", kunci);
+    throw e;
+  }
 });

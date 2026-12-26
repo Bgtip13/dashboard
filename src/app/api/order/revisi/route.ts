@@ -23,7 +23,7 @@ export const GET = (req: Request) => handle(async () => {
   return {
     items: mix.map((m) => ({
       id: m.id, label: m.raw_product_name, qty: Number(m.ordered_qty), order: m.orders,
-      sales: sales.filter((s) => s.customer_id === m.orders.customer_id && s.transaction_date >= m.orders.order_date && s.product_id)
+      sales: sales.filter((s) => s.customer_id === m.orders.customer_id && s.transaction_date === m.orders.order_date && s.product_id)
         .map((s) => ({ id: s.id, productId: s.product_id, date: s.transaction_date, name: names.get(s.product_id) ?? s.product_name_raw, sisa: Number(s.quantity) - (terpakai.get(s.id) ?? 0) }))
         .filter((s) => s.sisa > 0),
     })),

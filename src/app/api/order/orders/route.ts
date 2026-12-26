@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- baris Supabase */
 import { after } from "next/server";
 import { beriEstimasi } from "@/lib/order/estimasi";
 import { compute, toSales } from "@/lib/order/compute";
@@ -10,8 +11,8 @@ import { all, convert, db, handle, ok, salesFor, scan } from "@/lib/order/server
 function reason(i: Item & { pending: number; status: string }, sales: Sale[]) {
   if (i.status === "CANCELLED" || i.pending <= 0) return null;
   if (!i.unit) return "Order belum punya satuan. Klik Edit lalu pilih satuan.";
-  const after = sales.filter((s) => s.customerId === i.customerId && s.productId === i.productId && s.date >= i.orderDate);
-  if (!after.length) return "Belum ada penjualan toko dan produk ini sejak tanggal order pada data Sync terakhir. Klik Sync; cek juga nama toko dan produk.";
+  const after = sales.filter((s) => s.customerId === i.customerId && s.productId === i.productId && s.date === i.orderDate);
+  if (!after.length) return "Belum ada penjualan toko dan produk ini pada tanggal order di data Sync terakhir. Klik Sync; cek juga nama toko dan produk.";
   if (after.some((s) => !s.unit)) return "Satuan pada penjualan belum terbaca. Cek kolom Satuan lalu Sync.";
   const other = [...new Set(after.filter((s) => s.unit !== i.unit).map((s) => s.unit))];
   return other.length ? `Satuan penjualan ${other.join(", ")}, order ${i.unit}. Atur konversi atau Edit order.` : null;
@@ -27,15 +28,21 @@ export const GET = (req: Request) => handle(async () => {
   }
   const tanggal = new URL(req.url).searchParams.get("tanggal");
   if (tanggal && /^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
-    const hari = ok(await db().from("orders").select("customer_id").eq("order_date", tanggal));
-    if (!hari.length) return { items: [] };
-    // order lama toko yang sama ikut dihitung karena mengambil penjualan lebih dulu (FIFO)
-    const orders = await scan("orders", "*", { customer_id: [...new Set(hari.map((o) => o.customer_id as string))] });
-    const rows = await scan("order_items", "*", { order_id: orders.map((o) => o.id) });
-    const { results } = compute([], [], await salesFor(orders, rows), orders, rows);
-    const ids = new Set(orders.filter((o) => o.order_date === tanggal && o.status !== "CANCELLED").map((o) => o.id));
-    const punya = new Set(rows.filter((x) => ids.has(x.order_id)).map((x) => x.id));
-    return { items: await beriEstimasi(results.filter((i) => punya.has(i.id))), orderOf: Object.fromEntries(rows.map((x) => [x.id, x.order_id])) };
+    // semua penjualan tanggal itu, supaya yang tanpa order ikut terlihat
+    const jual: Record<string, any>[] = [];
+    for (let from = 0; ; from += 1000) {
+      const page = ok(await db().from("sales_source_rows").select("*").eq("transaction_date", tanggal).eq("active", true).order("id").range(from, from + 999));
+      jual.push(...page);
+      if (page.length < 1000) break;
+    }
+    const orders = ok(await db().from("orders").select("*").eq("order_date", tanggal).neq("status", "CANCELLED"));
+    const rows = orders.length ? await scan("order_items", "*", { order_id: orders.map((o) => o.id) }) : [];
+    const { results, luar } = compute([], [], jual, orders, rows);
+    // harga acuan diambil dari riwayat toko
+    const lengkap = compute([], [], await salesFor(orders, rows), orders, rows).results;
+    const harga = new Map(lengkap.map((i) => [i.id, i.price]));
+    const items = await beriEstimasi(results.map((i) => ({ ...i, price: harga.get(i.id) ?? null })));
+    return { items, luar, orderOf: Object.fromEntries(rows.map((x) => [x.id, x.order_id])) };
   }
   const id = new URL(req.url).searchParams.get("id") ?? "";
   const orders = id ? ok(await db().from("orders").select("*").eq("customer_id", id).order("order_date", { ascending: false }).limit(200)) : [];

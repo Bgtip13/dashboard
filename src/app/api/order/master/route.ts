@@ -20,7 +20,9 @@ export const POST = (req: Request) => handle(async (user, admin) => {
   let entity: string, id: string, old: unknown = null;
   if (b.action === "alias") {
     entity = "product_aliases";
-    id = ok(await db().from(entity).upsert({ alias_name: b.alias, normalized_alias: norm(b.alias), product_id: b.productId, created_by: user, active: true }, { onConflict: "normalized_alias" }).select().single()).id;
+    const lama = ok(await db().from(entity).select("product_id").eq("normalized_alias", norm(b.alias)).limit(1))[0];
+    const ambigu = !!lama && lama.product_id !== b.productId;
+    id = ok(await db().from(entity).upsert({ alias_name: b.alias, normalized_alias: norm(b.alias), product_id: b.productId, created_by: user, active: !ambigu }, { onConflict: "normalized_alias" }).select().single()).id;
   } else if (b.action === "unit" && UNIT_LIST.includes(b.unit)) {
     entity = "products"; id = b.productId;
     old = ok(await db().from(entity).select("base_unit").eq("id", id).single());

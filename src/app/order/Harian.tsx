@@ -13,6 +13,20 @@ import { Pick } from "./Pick";
 const box = "rounded-2xl border border-white/10 bg-white/[0.04] p-3";
 const sum = (a: any[], f: (i: any) => number) => a.reduce((s, i) => s + f(i), 0);
 
+function Luar({ data, toko, produk, cari }: { data: any[]; toko: Map<string, string>; produk: Map<string, any>; cari: string[] }) {
+  const a = data.map((x) => ({ ...x, toko: toko.get(x.customerId) ?? "?", barang: produk.get(x.productId)?.name ?? "?" })).filter((x) => cari.every((k) => norm(`${x.toko} ${x.barang}`).includes(k)));
+  if (!a.length) return null;
+  return (
+    <details className={box}>
+      <summary className="cursor-pointer text-sm font-semibold">▸ Di Luar Order WhatsApp · qty {sum(a, (x) => x.qty).toLocaleString("id-ID")} · {rp(sum(a, (x) => x.amount))}</summary>
+      <div className="mt-2 max-h-96 overflow-y-auto">
+        {a.slice(0, 500).map((x) => <p key={x.saleId} className="border-b border-white/10 py-1.5 text-sm"><b>{x.toko}</b> · {x.barang} · {x.qty} <span className="text-xs text-emerald-600">Terealisasi{x.jenis === "LEBIH" ? " (kelebihan order)" : ""}</span></p>)}
+        {a.length > 500 && <p className="py-2 text-xs text-slate-400">500 dari {a.length} baris. Persempit lewat pencarian.</p>}
+      </div>
+    </details>
+  );
+}
+
 export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: string; awal: string; onPesan: (text: string, gagal?: boolean) => void }) {
   const [ubah, setUbah] = useState({ id: "", tanggal: "" });
   const [ulang, setUlang] = useState(0);
@@ -74,6 +88,7 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
         <Pick options={pilihan("kategori")} value={kategori} placeholder="Semua kategori" onPick={setKategori} />
       </div>
       <FilterPills id="harian-status" size="sm" className="w-fit" value={status} onChange={setStatus} items={[{ key: "semua", label: "Semua" }, { key: "sudah", label: "Terealisasi" }, { key: "belum", label: "Belum" }]} />
+      <Luar data={data?.tanggal === tanggal ? data.luar : []} toko={toko} produk={produk} cari={kata} />
       {galat && <p className="text-sm text-rose-500">{galat}</p>}
       {!galat && data?.tanggal !== tanggal && <p className="text-sm text-slate-400">Memuat…</p>}
       {data?.tanggal === tanggal && !tampil.length && <p className="text-center text-sm text-slate-400">Tidak ada data.</p>}
