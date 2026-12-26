@@ -6,7 +6,7 @@ import { FilterPills, FilterSearch } from "@/components/FilterBar";
 import { norm } from "@/lib/order/engine";
 import { DateInput } from "./DateInput";
 import { buangCache } from "./data";
-import { rp } from "./Nilai";
+import { estimasi, rp, teksEstimasi } from "./Nilai";
 import { Pick } from "./Pick";
 
 const box = "rounded-2xl border border-white/10 bg-white/[0.04] p-3";
@@ -64,7 +64,7 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
       <div className="flex items-center justify-between gap-2 text-sm font-semibold sm:justify-start">Tanggal order <DateInput value={tanggal} onChange={setTanggal} /></div>
       <div className="grid grid-cols-2 gap-2">
         {([["Terealisasi", "fulfilled", "text-emerald-600"], ["Belum", "pending", "text-amber-600"]] as const).map(([l, k, w]) => (
-          <div key={k} className={box}><p className="lbl">{l}</p><p className={`text-lg font-semibold ${w}`}>{rp(sum(dasar, (i) => (i.price ?? 0) * i[k]))}</p><p className="text-xs text-slate-400">qty {sum(dasar, (i) => i[k]).toLocaleString("id-ID")}</p></div>
+          <div key={k} className={box}><p className="lbl">{l}</p><p className={`text-lg font-semibold ${w}`}>{rp(sum(dasar, (i) => (i.estimasi ? 0 : i.price ?? 0) * i[k]))}</p>{estimasi(dasar, k) > 0 && <p className="text-xs text-sky-600">+ estimasi {rp(estimasi(dasar, k))}</p>}<p className="text-xs text-slate-400">qty {sum(dasar, (i) => i[k]).toLocaleString("id-ID")}</p></div>
         ))}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 [&>div]:!w-full">
@@ -84,7 +84,7 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
           <details key={`${c}-${buka}`} open={buka} className={box}>
             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <span className="font-semibold">▸ {g[0].toko}</span>
-              <span className="text-xs text-slate-400">{g.length} barang · <b className="text-emerald-600">{rp(sum(g, (i) => (i.price ?? 0) * i.fulfilled))}</b> terealisasi · <b className="text-amber-600">{rp(sum(g, (i) => (i.price ?? 0) * i.pending))}</b> belum</span>
+              <span className="text-xs text-slate-400">{g.length} barang · <b className="text-emerald-600">{rp(sum(g, (i) => (i.estimasi ? 0 : i.price ?? 0) * i.fulfilled))}</b> terealisasi · <b className="text-amber-600">{rp(sum(g, (i) => (i.estimasi ? 0 : i.price ?? 0) * i.pending))}</b> belum{teksEstimasi(g)}</span>
             </summary>
             {[...new Set<string>(g.map((i) => data.orderOf[i.id]))].map((id, n, semuaId) => ubah.id === id ? (
               <div key={id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">

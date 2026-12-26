@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { beriEstimasi } from "@/lib/order/estimasi";
 import { compute, toSales } from "@/lib/order/compute";
 import { priceAt, type Item, type Sale } from "@/lib/order/engine";
 import { persist } from "@/lib/order/persist";
@@ -22,7 +23,7 @@ export const GET = (req: Request) => handle(async () => {
     // hanya order, item, dan penjualan terkait: tanpa memuat seluruh produk
     const [orders, rows] = await Promise.all([all("orders"), all("order_items")]);
     const { results } = compute([], [], await salesFor(orders, rows), orders, rows);
-    return { orders, itemOrder: Object.fromEntries(rows.map((i) => [i.id, i.order_id])), items: results.filter((i) => i.status !== "CANCELLED") };
+    return { orders, itemOrder: Object.fromEntries(rows.map((i) => [i.id, i.order_id])), items: await beriEstimasi(results.filter((i) => i.status !== "CANCELLED")) };
   }
   const tanggal = new URL(req.url).searchParams.get("tanggal");
   if (tanggal && /^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
@@ -34,13 +35,13 @@ export const GET = (req: Request) => handle(async () => {
     const { results } = compute([], [], await salesFor(orders, rows), orders, rows);
     const ids = new Set(orders.filter((o) => o.order_date === tanggal && o.status !== "CANCELLED").map((o) => o.id));
     const punya = new Set(rows.filter((x) => ids.has(x.order_id)).map((x) => x.id));
-    return { items: results.filter((i) => punya.has(i.id)), orderOf: Object.fromEntries(rows.map((x) => [x.id, x.order_id])) };
+    return { items: await beriEstimasi(results.filter((i) => punya.has(i.id))), orderOf: Object.fromEntries(rows.map((x) => [x.id, x.order_id])) };
   }
   const id = new URL(req.url).searchParams.get("id") ?? "";
   const orders = id ? ok(await db().from("orders").select("*").eq("customer_id", id).order("order_date", { ascending: false }).limit(200)) : [];
   const rows = orders.length ? await scan("order_items", "*", { order_id: orders.map((o) => o.id) }) : [];
   const { sales, results, allocations } = compute([], [], await salesFor(orders, rows), orders, rows);
-  return { orders, rawItems: rows, itemOrder: Object.fromEntries(rows.map((r) => [r.id, r.order_id])), items: results.map((i) => ({ ...i, reason: reason(i, sales) })), allocations };
+  return { orders, rawItems: rows, itemOrder: Object.fromEntries(rows.map((r) => [r.id, r.order_id])), items: (await beriEstimasi(results)).map((i) => ({ ...i, reason: reason(i, sales) })), allocations };
 });
 
 export const POST = (req: Request) => handle(async (user) => {

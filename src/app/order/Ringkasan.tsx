@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import Icn from "@/components/Icn";
 import { ambilPending } from "./data";
-import { rp } from "./Nilai";
+import { estimasi, rp } from "./Nilai";
 
 export const panel = "relative overflow-hidden rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-5";
 const sum = (a: any[], f: (i: any) => number) => a.reduce((s, i) => s + f(i), 0);
@@ -28,7 +28,7 @@ export function Ringkasan({ lists, versi, onBuka }: { lists: any; versi: string;
   const items: any[] = data.items;
   if (!items.length) return <Kosong icon="📋" judul="Belum ada order" teks="Masukkan pesanan WhatsApp lewat tab Input." />;
 
-  const total = sum(items, (i) => (i.price ?? 0) * i.qty), jadi = sum(items, (i) => (i.price ?? 0) * i.fulfilled), belum = sum(items, (i) => (i.price ?? 0) * i.pending);
+  const total = sum(items, (i) => (i.estimasi ? 0 : i.price ?? 0) * i.qty), jadi = sum(items, (i) => (i.estimasi ? 0 : i.price ?? 0) * i.fulfilled), belum = sum(items, (i) => (i.estimasi ? 0 : i.price ?? 0) * i.pending);
   const qty = sum(items, (i) => i.qty), persen = qty ? (sum(items, (i) => i.fulfilled) / qty) * 100 : 0;
   const kurang = items.filter((i) => i.pending > 0);
   const nama = new Map<string, string>(lists.customers.map((c: any) => [c.id, c.name]));
@@ -42,6 +42,7 @@ export function Ringkasan({ lists, versi, onBuka }: { lists: any; versi: string;
         <p className="mt-1 text-5xl font-semibold tabular-nums">{persen.toFixed(1)}<span className="text-xl">%</span></p>
         <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-500/20"><motion.div className="h-full bg-emerald-500" initial={{ width: 0 }} animate={{ width: `${persen}%` }} /></div>
         {([["Total order", total, ""], ["Terealisasi", jadi, "text-emerald-600"], ["Belum", belum, "text-amber-600"]] as const).map(([k, v, w]) => <div key={k} className="mt-2 flex justify-between border-b border-white/10 pb-2 text-sm"><span className="lbl">{k}</span><span className={`font-semibold tabular-nums ${w}`}>{rp(v)}</span></div>)}
+        {estimasi(items) > 0 && <p className="mt-2 text-xs text-sky-600">Ditambah estimasi belum terpenuhi {rp(estimasi(items))} (toko belum pernah beli barangnya).</p>}
       </section>
       <div className="grid grid-cols-2 gap-3">
         {kartu.map(([k, icon, v]) => <div key={k} className={panel}><div className="flex items-start justify-between"><p className="lbl">{k}</p><Icn e={icon} className="h-4 w-4 opacity-40" /></div><p className="mt-2 text-3xl font-semibold tabular-nums">{v.toLocaleString("id-ID")}</p></div>)}

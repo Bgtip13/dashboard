@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
 import { norm } from "@/lib/order/engine";
-import { AreaFilter, diArea, Nominal, rp } from "./Nilai";
+import { AreaFilter, diArea, Nominal, rp, teksEstimasi } from "./Nilai";
 import { ambilPending } from "./data";
 import { tgl } from "./DateInput";
 
@@ -35,7 +35,7 @@ const Logo = ({ brand, teks }: { brand: string; teks: string }) => <span classNa
 
 /** Tingkat brand sebelum rincian barang. */
 const PerBrand = ({ a, children }: { a: any[]; children: (isi: any[]) => React.ReactNode }) => group(a, "brandNama").map((b) => (
-  <Lipat key={b[0].brandNama} judul={<Logo brand={b[0].brand} teks={b[0].brandNama} />} info={`${unik(b, "productId")} barang · sisa ${n(sisa(b))} · ${rp(b.reduce((s, i) => s + (i.price ?? 0) * i.pending, 0))}`}>
+  <Lipat key={b[0].brandNama} judul={<Logo brand={b[0].brand} teks={b[0].brandNama} />} info={`${unik(b, "productId")} barang · sisa ${n(sisa(b))} · ${rp(b.reduce((s, i) => s + (i.estimasi ? 0 : i.price ?? 0) * i.pending, 0))}${teksEstimasi(b)}`}>
     {children(b)}
   </Lipat>
 ));
@@ -72,7 +72,7 @@ export function Pending({ lists, versi }: { lists: any; versi: string }) {
   const toko_ = new Map<string, any>(lists.customers.map((c: any) => [c.id, c]));
   const tampil = items.filter((i: any) => i.pending > 0 && diArea(toko_.get(i.customerId), area) && norm(cari).split(" ").every((k) => norm(`${i.toko} ${i.barang}`).includes(k)));
   const ringkas = [["Order", unik(tampil, "oid")], ["Toko", unik(tampil, "toko")], ["Barang", unik(tampil, "barang")], ["Qty sisa", sisa(tampil)]] as const;
-  const nilai = (a: any[]) => rp(a.reduce((s, i) => s + (i.price ?? 0) * i.pending, 0));
+  const nilai = (a: any[]) => rp(a.reduce((s, i) => s + (i.estimasi ? 0 : i.price ?? 0) * i.pending, 0)) + teksEstimasi(a);
 
   return (
     <div className="space-y-3">
