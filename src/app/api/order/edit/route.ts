@@ -4,7 +4,7 @@ import { priceAt } from "@/lib/order/engine";
 import { persist } from "@/lib/order/persist";
 import { all, convert, db, handle, ok, salesFor } from "@/lib/order/server";
 
-type Line = { id?: string; productId: string; qty: number; unit: string | null };
+type Line = { id?: string; productId: string | null; qty: number; unit: string | null; raw?: string };
 
 export const POST = (req: Request) => handle(async (user) => {
   const b = await req.json();
@@ -28,22 +28,22 @@ export const POST = (req: Request) => handle(async (user) => {
     ok(await db().from("orders").delete().eq("id", order.id).select("id"));
   } else {
     const lines: Line[] = b.items ?? [];
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.orderDate) || !lines.length || lines.some((l) => (!l.productId && !before.some((x) => x.id === l.id && !x.product_id)) || !(l.qty > 0)))
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.orderDate) || !lines.length || lines.some((l) => (!l.productId && !l.raw && !before.some((x) => x.id === l.id && !x.product_id)) || !(l.qty > 0)))
       throw new Error("Tanggal, produk, dan kuantitas wajib diisi.");
-    const [products, convs, rows] = await Promise.all([all("products"), all("product_unit_conversions"), salesFor([{ ...order, customer_id: customerId }], lines.map((l) => ({ order_id: order.id, product_id: l.productId })))]);
+    const [products, convs, rows] = await Promise.all([all("products"), all("product_unit_conversions"), salesFor([{ ...order, customer_id: customerId }], lines.map((l) => ({ order_id: order.id, product_id: l.productId ?? "" })))]);
     const { base, sales } = toSales(products, convs, rows);
     await audit("orders", order.id, "update", { order, items: before });
     ok(await db().from("orders").update({ customer_id: customerId, order_date: b.orderDate, notes: b.notes || null, updated_at: new Date().toISOString() }).eq("id", order.id).select("id"));
     for (const l of lines) {
       const old = before.find((x) => x.id === l.id);
-      const c = convert(l.qty, l.unit, base.get(l.productId) ?? null, l.productId, convs);
-      const values: Record<string, unknown> = { product_id: l.productId, ordered_qty: l.qty, original_unit: l.unit, base_unit: c?.unit ?? null, normalized_qty: c?.qty ?? null, conversion_factor_snapshot: c?.factor ?? null };
+      const c = convert(l.qty, l.unit, base.get(l.productId ?? "") ?? null, l.productId ?? "", convs);
+      const values: Record<string, unknown> = { ...(l.raw ? { raw_product_name: l.raw } : {}), product_id: l.productId, ordered_qty: l.qty, original_unit: l.unit, base_unit: c?.unit ?? null, normalized_qty: c?.qty ?? null, conversion_factor_snapshot: c?.factor ?? null };
       // snapshot harga dipertahankan bila produk, satuan, dan tanggal tidak berubah
       if (!old || gantiToko || old.product_id !== l.productId || old.original_unit !== l.unit || order.order_date !== b.orderDate) {
-        const p = c ? priceAt(sales, { customerId, productId: l.productId, orderDate: b.orderDate, unit: c.unit }) : null;
+        const p = c ? priceAt(sales, { customerId, productId: l.productId ?? "", orderDate: b.orderDate, unit: c.unit }) : null;
         Object.assign(values, { unit_price_snapshot: p?.price ?? null, price_effective_date: p?.date ?? null, price_source_id: p?.sources[0]?.id ?? null, price_status: p?.status ?? "UNIT_REVIEW", price_snapshot_at: p?.price != null ? new Date().toISOString() : null });
       }
-      ok(await (old ? db().from("order_items").update(values).eq("id", old.id) : db().from("order_items").insert({ ...values, order_id: order.id, raw_product_name: "(manual)" })).select("id"));
+      ok(await (old ? db().from("order_items").update(values).eq("id", old.id) : db().from("order_items").insert({ ...values, order_id: order.id, raw_product_name: l.raw || "(manual)" })).select("id"));
     }
     const removed = before.filter((x) => !lines.some((l) => l.id === x.id)).map((x) => x.id);
     if (removed.length) ok(await db().from("order_items").delete().in("id", removed).select("id"));

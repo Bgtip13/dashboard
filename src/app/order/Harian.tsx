@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import { FilterPills, FilterSearch } from "@/components/FilterBar";
 import { norm } from "@/lib/order/engine";
+import { Alasan } from "./Alasan";
 import { DateInput } from "./DateInput";
 import { buangCache } from "./data";
 import { estimasi, rp, teksEstimasi } from "./Nilai";
@@ -96,10 +97,11 @@ export function Harian({ lists, versi, awal, onPesan }: { lists: any; versi: str
             <div className="mt-3 hidden grid-cols-[minmax(0,1fr)_6rem_7rem_6rem] gap-3 border-b border-white/10 pb-1 text-xs text-slate-400 lg:grid">
               <span>Barang</span><span className="text-right">Order</span><span className="text-right">Terealisasi</span><span className="text-right">Belum</span>
             </div>
-            {g.map((i) => (
+            {[...g].sort((a, b) => a.barang.localeCompare(b.barang)).map((i) => (
               <div key={i.id} className="grid grid-cols-3 gap-x-3 border-b border-white/10 py-2 text-sm last:border-0 lg:grid-cols-[minmax(0,1fr)_6rem_7rem_6rem] lg:items-center">
                 <p className="col-span-3 flex items-center gap-2 lg:col-span-1"><BrandLogo brand={i.brand} size={22} /><span className="min-w-0 break-words">{i.barang}</span></p>
                 {([["Order", i.qty, ""], ["Terealisasi", i.fulfilled, "text-emerald-600"], ["Belum", i.pending, "text-amber-600"]] as const).map(([l, v, w]) => <p key={l} className={`tabular-nums lg:text-right ${w}`}><span className="mr-1 text-xs text-slate-400 lg:hidden">{l}</span><b>{v}</b></p>)}
+                {(i.pending > 0 || i.catatan) && <div className="col-span-full"><Alasan ids={[i.id]} awal={i.catatan} /></div>}
               </div>
             ))}
           </details>

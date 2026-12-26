@@ -31,19 +31,20 @@ export const GET = (req: Request) => handle(async () => {
 });
 
 export const POST = (req: Request) => handle(async (user) => {
-  const b: { itemId: string; picks: { saleId: string; qty: number }[]; sisakan: boolean } = await req.json();
+  const b: { itemId: string; picks: { saleId?: string; productId: string; qty: number }[]; sisakan: boolean } = await req.json();
   const item = ok(await db().from("order_items").select("*").eq("id", b.itemId).is("product_id", null).single());
   const picks = (b.picks ?? []).filter((p) => p.qty > 0);
   if (!picks.length) throw new Error("Pilih minimal satu barang.");
-  const sales = ok(await db().from("sales_source_rows").select("*").in("id", picks.map((p) => p.saleId)));
+  const sales = ok(await db().from("sales_source_rows").select("*").in("id", picks.map((p) => p.saleId).filter(Boolean) as string[]));
+  if (picks.some((p) => !p.productId)) throw new Error("Ada barang yang belum dipilih.");
   // beberapa baris faktur untuk produk yang sama digabung
-  const perProduk = new Map<string, { qty: number; price: number; date: string; source: string }>();
+  // baris produk yang sama digabung; tanpa baris faktur, harga dihitung dari riwayat saat dibaca
+  const perProduk = new Map<string, { qty: number; price: number; date: string | null; source: string | null }>();
   for (const p of picks) {
-    const s = sales.find((x) => x.id === p.saleId);
-    if (!s?.product_id) throw new Error("Data penjualan tidak ditemukan. Sinkron lalu coba lagi.");
-    const ada = perProduk.get(s.product_id);
+    const f = sales.find((x) => x.id === p.saleId && x.product_id === p.productId);
+    const ada = perProduk.get(p.productId);
     if (ada) ada.qty += p.qty;
-    else perProduk.set(s.product_id, { qty: p.qty, price: Math.round((Number(s.sales_amount) / Number(s.quantity)) * 100) / 100, date: s.transaction_date, source: s.id });
+    else perProduk.set(p.productId, { qty: p.qty, price: f ? Math.round((Number(f.sales_amount) / Number(f.quantity)) * 100) / 100 : 0, date: f?.transaction_date ?? null, source: f?.id ?? null });
   }
   ok(await db().from("audit_logs").insert({ entity_type: "order_items", entity_id: item.id, action: "revisi_mix", old_value: item, new_value: b, user_id: user }).select("id"));
   ok(await db().from("order_items").insert([...perProduk].map(([product_id, v]) => ({ order_id: item.order_id, product_id, raw_product_name: item.raw_product_name, ordered_qty: v.qty, unit_price_snapshot: v.price > 0 ? v.price : null, price_effective_date: v.date, price_source_id: v.source, price_status: v.price > 0 ? "VALUED" : "NO_PRICE" }))).select("id"));

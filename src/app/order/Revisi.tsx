@@ -3,22 +3,25 @@
 import { useEffect, useState } from "react";
 import { norm } from "@/lib/order/engine";
 import { buangCache } from "./data";
+import { barisBaru, LineEditor } from "./LineEditor";
 import { tgl } from "./DateInput";
 import { Kosong, panel } from "./Ringkasan";
 
-function Kartu({ item, onSelesai, onPesan }: { item: any; onSelesai: () => void; onPesan: (t: string, g?: boolean) => void }) {
-  const [pilih, setPilih] = useState<Record<string, number>>({});
+function Kartu({ item, products, onSelesai, onPesan }: { item: any; products: any[]; onSelesai: () => void; onPesan: (t: string, g?: boolean) => void }) {
+  const [lines, setLines] = useState<any[]>([]);
+  const [cek, setCek] = useState(false);
   const [cari, setCari] = useState("");
   const [sisakan, setSisakan] = useState(true);
   const [proses, setProses] = useState(false);
-  const total = Object.values(pilih).reduce((a, b) => a + b, 0);
+  const total = lines.reduce((a, l) => a + (l.qty || 0), 0);
   const kata = norm(item.label).split(" ").filter((k) => k.length > 2);
   const skor = (s: any) => kata.filter((k) => norm(s.name).includes(k)).length;
   const daftar = item.sales.filter((s: any) => norm(cari).split(" ").every((k) => norm(s.name).includes(k))).sort((a: any, b: any) => skor(b) - skor(a) || a.date.localeCompare(b.date));
   const simpan = async () => {
+    if (lines.some((l) => !l.productId || !(l.qty > 0))) { setCek(true); return onPesan("Lengkapi nama barang dan qty.", true); }
     setProses(true);
     try {
-      const r = await fetch("/api/order/revisi", { method: "POST", body: JSON.stringify({ itemId: item.id, sisakan, picks: Object.entries(pilih).map(([saleId, qty]) => ({ saleId, qty })) }) });
+      const r = await fetch("/api/order/revisi", { method: "POST", body: JSON.stringify({ itemId: item.id, sisakan, picks: lines.map((l) => ({ saleId: l.saleId, productId: l.productId, qty: l.qty })) }) });
       if (!r.ok) throw new Error((await r.json()).error);
       buangCache(); onPesan("Order sudah direvisi sesuai faktur."); onSelesai();
     } catch (e) { onPesan((e as Error).message, true); }
@@ -27,21 +30,21 @@ function Kartu({ item, onSelesai, onPesan }: { item: any; onSelesai: () => void;
   return (
     <section className={`${panel} space-y-2`}>
       <p className="break-words font-semibold">{item.label} · {item.qty}</p>
-      {!item.sales.length ? <p className="text-sm text-amber-600">Faktur belum ada di data penjualan. Tekan Sinkron setelah admin membuatnya.</p> : <>
+      {!item.sales.length ? <p className="text-sm text-amber-600">Faktur belum ada di data penjualan. Tekan Sinkron, atau isi barang secara manual di bawah.</p> : <>
         <input className="h-11 w-full rounded-xl border border-white/10 bg-white/5 px-3 text-base outline-none" placeholder="🔍 Cari barang di faktur toko ini…" value={cari} onChange={(e) => setCari(e.target.value)} />
-        <div className="max-h-72 overflow-y-auto">
+        <div className="max-h-60 overflow-y-auto">
           {daftar.map((s: any) => (
             <label key={s.id} className="flex items-center gap-2 border-b border-white/10 py-2 text-sm">
-              <input type="checkbox" className="h-5 w-5 shrink-0" checked={s.id in pilih} onChange={(e) => setPilih((p) => { const n = { ...p }; if (e.target.checked) n[s.id] = s.sisa; else delete n[s.id]; return n; })} />
+              <input type="checkbox" className="h-5 w-5 shrink-0" checked={lines.some((l) => l.saleId === s.id)} onChange={(e) => setLines((x) => e.target.checked ? [...x, barisBaru({ saleId: s.id, productId: s.productId, qty: s.sisa, raw: item.label })] : x.filter((l) => l.saleId !== s.id))} />
               <span className="min-w-0 flex-1 break-words">{s.name}<span className="block text-xs text-slate-400">{tgl(s.date)} · tersedia {s.sisa}</span></span>
-              {s.id in pilih && <input type="number" min="0" max={s.sisa} aria-label="Qty" className="h-10 w-20 rounded-lg border border-white/10 bg-white/5 px-2" value={pilih[s.id] || ""} onChange={(e) => setPilih({ ...pilih, [s.id]: Math.min(s.sisa, Number(e.target.value)) })} />}
             </label>
           ))}
         </div>
-        <p className="text-sm">Dipilih <b>{total}</b> dari {item.qty}</p>
-        {total > 0 && total < item.qty && <label className="flex gap-2 text-sm"><input type="checkbox" checked={sisakan} onChange={(e) => setSisakan(e.target.checked)} />Sisa {item.qty - total} tetap menunggu</label>}
-        <button className="btn-ink w-full" disabled={!total || proses} onClick={simpan}>{proses ? "Menyimpan…" : "Simpan revisi"}</button>
       </>}
+      <LineEditor idPrefix={`rev-${item.id}`} products={products} lines={lines} setLines={setLines} cek={cek} />
+      <p className="text-sm">Dipilih <b>{total}</b> dari {item.qty}</p>
+      {total > 0 && total < item.qty && <label className="flex gap-2 text-sm"><input type="checkbox" checked={sisakan} onChange={(e) => setSisakan(e.target.checked)} />Sisa {item.qty - total} tetap menunggu</label>}
+      <button className="btn-ink w-full" disabled={!total || proses} onClick={simpan}>{proses ? "Menyimpan…" : "Simpan revisi"}</button>
     </section>
   );
 }
@@ -76,7 +79,7 @@ export function Revisi({ lists, versi, onPesan }: { lists: any; versi: string; o
             </button>
             {buka === id && <>
               <div className="rounded-xl bg-slate-500/10 p-3"><p className="text-xs text-slate-400">Pesan WhatsApp</p><p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm">{o.raw_message}</p></div>
-              {g.map((i) => <Kartu key={`${i.id}-${i.qty}`} item={i} onSelesai={() => setUlang((n) => n + 1)} onPesan={onPesan} />)}
+              {g.map((i) => <Kartu key={`${i.id}-${i.qty}`} item={i} products={lists.products} onSelesai={() => setUlang((n) => n + 1)} onPesan={onPesan} />)}
             </>}
           </div>
         );

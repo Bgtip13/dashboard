@@ -19,7 +19,7 @@ export function compute(products: any[], convs: any[], salesRows: any[], orders:
   const items: Item[] = rows.map((r) => {
     const o = head.get(r.order_id)!;
     const c = convert(Number(r.ordered_qty));
-    const it = { label: r.raw_product_name as string, id: r.id, customerId: o.customer_id, productId: r.product_id, orderDate: o.order_date, createdAt: o.created_at, qty: c?.qty ?? Number(r.ordered_qty), unit: c?.unit ?? null, cancelled: o.status === "CANCELLED" || r.status === "CANCELLED" };
+    const it = { catatan: (r.alasan ?? null) as string | null, label: r.raw_product_name as string, id: r.id, customerId: o.customer_id, productId: r.product_id, orderDate: o.order_date, createdAt: o.created_at, qty: c?.qty ?? Number(r.ordered_qty), unit: c?.unit ?? null, cancelled: o.status === "CANCELLED" || r.status === "CANCELLED" };
     return { ...it, price: r.unit_price_snapshot != null ? Number(r.unit_price_snapshot) : priceAt(sales, it).price };
   });
   const result = reconcile(items, sales);

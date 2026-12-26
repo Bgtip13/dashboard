@@ -9,15 +9,13 @@ import { DateInput } from "./DateInput";
 import { OrderList } from "./OrderList";
 import { AreaFilter, diArea } from "./Nilai";
 import { Pending } from "./Pending";
-import { ProductPicker } from "./ProductPicker";
 import { ambilPending, buangCache, simpanan } from "./data";
 import { Kosong, Ringkasan } from "./Ringkasan";
 import { Revisi } from "./Revisi";
 import { Harian } from "./Harian";
-import { Varian } from "./Varian";
+import { LineEditor } from "./LineEditor";
 import { Pick } from "./Pick";
 
-let urut = 0;
 const DRAF = "pcp-order-draf";
 const api = async (url: string, body?: unknown) => {
   const r = await fetch(`/api/order/${url}`, body === undefined ? undefined : { method: "POST", body: JSON.stringify(body) });
@@ -48,7 +46,6 @@ export default function OrderPage() {
   const [form, setForm] = useState({ customerId: "", orderDate: today(), rawMessage: "" });
   const [lines, setLines] = useState<any[]>([]);
   const [cek, setCek] = useState(false);
-  const [varian, setVarian] = useState(-1);
   const [perlu, setPerlu] = useState(0);
 
   // draf otomatis di perangkat ini, supaya tidak hilang bila pindah menu atau halaman tertutup
@@ -59,7 +56,7 @@ export default function OrderPage() {
         const d = JSON.parse(localStorage.getItem(DRAF) ?? "null");
         if (d?.form) {
           setForm(d.form);
-          setLines((d.lines ?? []).map((l: any) => ({ ...l, key: `d-${++urut}` })));
+          setLines((d.lines ?? []).map((l: any) => ({ ...l, key: `d-${l.key}` })));
           setTab("input");
           setToast({ text: "Draf order sebelumnya dipulihkan." });
         }
@@ -113,7 +110,6 @@ export default function OrderPage() {
     try { await fn(); buangCache(); setMsg(""); if (done) setToast({ text: done }); } catch (e) { setMsg(""); setToast({ text: (e as Error).message, gagal: true }); }
   };
   const produk = (id: string) => lists?.products.find((p: any) => p.id === id);
-  const edit = (n: number, patch: object) => setLines((l) => l.map((x, i) => (i === n ? { ...x, ...patch } : x)));
   // beberapa pesan sekaligus: tiap pesan diawali "Order ...", diproses satu per satu
   const blocks = form.rawMessage.split(/\n(?=\s*order\b)/i);
 
@@ -126,7 +122,7 @@ export default function OrderPage() {
     const head = norm(blocks[0].match(/^\s*order\s+([^:\n]+)/i)?.[1] ?? "");
     const hit = head && (lists.customers.find((c: any) => norm(c.name) === head)?.id ?? lists.customerAliases[head]);
     if (hit) setForm((f) => ({ ...f, customerId: hit }));
-    setLines(parsed.map((l: any, n: number) => ({ ...l, key: `${Date.now()}-${n}`, productId: l.match.id ?? "", unit: l.unit ?? produk(l.match.id)?.base_unit ?? null })));
+    setLines(parsed.map((l: any, n: number) => ({ ...l, key: `${Date.now()}-${n}`, raw: l.raw, productId: l.match.id ?? "", unit: l.unit ?? produk(l.match.id)?.base_unit ?? null })));
   }, "Periksa lalu simpan.");
   };
 
@@ -139,8 +135,6 @@ export default function OrderPage() {
       return kurang.length ? [{ id: `baris-${n}`, text: `No. ${n + 1} (${l.raw ?? "baris tambahan"}): ${kurang.join(" dan ")}` }] : [];
     }),
   ];
-  const baris = () => ({ key: `m-${++urut}`, name: "", qty: null, unit: null, productId: "", match: { suggestions: [], status: "MANUAL" } });
-  const sisip = (n: number, baru: any[]) => setLines((l) => [...l.slice(0, n + 1), ...baru, ...l.slice(n + 1)]);
   const keSana = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
   const periksa = () => {
     setCek(masalah.length > 0);
@@ -197,39 +191,7 @@ export default function OrderPage() {
               <Pick options={lists.customers} value={form.customerId} placeholder="Pilih toko" onPick={(customerId) => setForm((f) => ({ ...f, customerId }))} />
               <DateInput value={form.orderDate} onChange={(orderDate) => setForm((f) => ({ ...f, orderDate }))} />
             </div>
-            <div className="space-y-2">
-              {lines.map((l, n) => (
-                <div key={l.key ?? n} id={`baris-${n}`} className={`space-y-2 rounded-2xl border p-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_19rem] lg:items-start lg:gap-4 lg:space-y-0 ${cek && ((!l.productId && !l.mix) || !(l.qty > 0)) ? "border-rose-500 ring-2 ring-rose-500/40" : "border-white/10"}`}>
-                  {cek && ((!l.productId && !l.mix) || !(l.qty > 0)) && <p role="alert" className="col-span-full text-xs font-semibold text-rose-500">⚠ {[!l.productId && !l.mix && "Pilih nama barang", !(l.qty > 0) && "Isi qty"].filter(Boolean).join(" · ")}</p>}
-                  <div className="flex items-start gap-2">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-500/20 text-xs">{n + 1}</span>
-                    <p className="min-w-0 flex-1 break-words text-base font-semibold">{l.raw ?? "Baris tambahan"}</p>
-                    <button className="shrink-0 px-1 text-xs text-rose-500" onClick={() => setLines(lines.filter((_, i) => i !== n))}>Hapus</button>
-                  </div>
-                  <div className="space-y-2">
-                    {l.mix ? <input aria-label="Keterangan mix" className={`${field} w-full`} placeholder="Contoh: Pasir Junior 25L" value={l.label ?? ""} onChange={(e) => edit(n, { label: e.target.value })} />
-                      : <ProductPicker products={lists.products} raw={l.name} value={l.productId} onPick={(productId) => edit(n, { productId })} />}
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!!l.mix} onChange={(e) => edit(n, { mix: e.target.checked, label: l.label ?? l.name ?? "" })} />Mix varian (direvisi setelah faktur)</label>
-                  </div>
-                  <div className="space-y-2">
-                  <label className="flex items-center gap-2 text-sm">Qty
-                    <input type="number" min="0" className={`${field} w-28`} value={l.qty ?? ""} onChange={(e) => edit(n, { qty: Number(e.target.value) })} />
-                  </label>
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    <button className="btn-ghost" onClick={() => sisip(n, [baris()])}>+ Baris di bawah</button>
-                    <button className="btn-ghost" onClick={() => setVarian(n)}>+ Semua varian</button>
-                  </div>
-                  </div>
-                  {varian === n && <div className="col-span-full"><Varian products={lists.products} onTutup={() => setVarian(-1)} onTambah={(ids, qty) => {
-                    const raw = l.raw;
-                    const baru = ids.map((productId) => ({ ...baris(), raw, qty, productId }));
-                    // kartu asal yang belum diisi digantikan oleh variannya
-                    if (l.productId) sisip(n, baru); else setLines((x) => [...x.slice(0, n), ...baru, ...x.slice(n + 1)]);
-                    setVarian(-1);
-                  }} /></div>}
-                </div>
-              ))}
-            </div>
+            <LineEditor lines={lines} setLines={setLines} products={lists.products} cek={cek} />
             {cek && masalah.length > 0 && (
               <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3 text-sm">
                 <p className="font-semibold text-rose-500">Lengkapi dulu ({masalah.length}):</p>
@@ -237,7 +199,6 @@ export default function OrderPage() {
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <button className="btn-ghost" onClick={() => setLines([...lines, { key: `m-${Date.now()}`, name: "", qty: null, unit: null, productId: "", match: { suggestions: [], status: "MANUAL" } }])}>+ Baris</button>
               <button className="btn-ink" disabled={msg === "Memproses…"} onClick={periksa}>{msg === "Memproses…" ? "Menyimpan…" : "Simpan order"}</button>
             </div>
           </>}
@@ -259,7 +220,7 @@ export default function OrderPage() {
       {lists && tab === "cek" && toko && <>
         <button className="btn-ghost" onClick={() => { setToko(""); setHasil(null); }}>← Cari toko lain</button>
         <h2 className="text-xl font-medium">{lists.customers.find((c: any) => c.id === toko)?.name}</h2>
-        {hasil ? <OrderList items={items} data={{ ...hasil, products: lists.products, customers: lists.customers }} send={(url, body) => run(async () => { await api(url, body);
+        {hasil ? <OrderList onMuat={() => run(() => find(toko), "Alasan tersimpan.")} items={items} data={{ ...hasil, products: lists.products, customers: lists.customers }} send={(url, body) => run(async () => { await api(url, body);
           const baru = (body as { customerId?: string }).customerId;
           if (baru && baru !== toko) {
             setLists((l: any) => ({ ...l, orderToko: [...new Set([...l.orderToko, baru])] }));
