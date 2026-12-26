@@ -4,8 +4,12 @@ import { persist } from "@/lib/order/persist";
 import { all, db, handle, ok, scan } from "@/lib/order/server";
 
 /** Item mix (belum punya produk) beserta penjualan toko itu yang bisa dipilih. */
-export const GET = () => handle(async () => {
-  const mix = ok(await db().from("order_items").select("*, orders!inner(id, order_number, order_date, status, customer_id)").is("product_id", null).neq("orders.status", "CANCELLED").limit(100));
+export const GET = (req: Request) => handle(async () => {
+  if (new URL(req.url).searchParams.has("hitung")) {
+    const x = ok(await db().from("order_items").select("order_id, orders!inner(status)").is("product_id", null).neq("orders.status", "CANCELLED").limit(1000));
+    return { barang: x.length, order: new Set(x.map((i) => i.order_id)).size };
+  }
+  const mix = ok(await db().from("order_items").select("*, orders!inner(id, order_number, order_date, status, customer_id, raw_message)").is("product_id", null).neq("orders.status", "CANCELLED").limit(100));
   if (!mix.length) return { items: [] };
   const ids = [...new Set(mix.map((m) => m.orders.customer_id as string))];
   const names = new Map((await all("products")).map((p) => [p.id, p.name as string]));

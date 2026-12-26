@@ -6,7 +6,7 @@ import { buangCache } from "./data";
 import { tgl } from "./DateInput";
 import { Kosong, panel } from "./Ringkasan";
 
-function Kartu({ item, toko, onSelesai, onPesan }: { item: any; toko: string; onSelesai: () => void; onPesan: (t: string, g?: boolean) => void }) {
+function Kartu({ item, onSelesai, onPesan }: { item: any; onSelesai: () => void; onPesan: (t: string, g?: boolean) => void }) {
   const [pilih, setPilih] = useState<Record<string, number>>({});
   const [cari, setCari] = useState("");
   const [sisakan, setSisakan] = useState(true);
@@ -26,8 +26,7 @@ function Kartu({ item, toko, onSelesai, onPesan }: { item: any; toko: string; on
   };
   return (
     <section className={`${panel} space-y-2`}>
-      <p className="font-semibold">{toko}</p>
-      <p className="text-sm">{item.label} · <b>{item.qty}</b> <span className="text-xs text-slate-400">(order {tgl(item.order.order_date)})</span></p>
+      <p className="break-words font-semibold">{item.label} · {item.qty}</p>
       {!item.sales.length ? <p className="text-sm text-amber-600">Faktur belum ada di data penjualan. Tekan Sinkron setelah admin membuatnya.</p> : <>
         <input className="h-11 w-full rounded-xl border border-white/10 bg-white/5 px-3 text-base outline-none" placeholder="🔍 Cari barang di faktur toko ini…" value={cari} onChange={(e) => setCari(e.target.value)} />
         <div className="max-h-72 overflow-y-auto">
@@ -50,6 +49,7 @@ function Kartu({ item, toko, onSelesai, onPesan }: { item: any; toko: string; on
 export function Revisi({ lists, versi, onPesan }: { lists: any; versi: string; onPesan: (t: string, g?: boolean) => void }) {
   const [items, setItems] = useState<any[] | null>(null);
   const [ulang, setUlang] = useState(0);
+  const [buka, setBuka] = useState("");
   useEffect(() => {
     let aktif = true;
     fetch("/api/order/revisi").then(async (r) => {
@@ -61,5 +61,26 @@ export function Revisi({ lists, versi, onPesan }: { lists: any; versi: string; o
   }, [versi, ulang]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!items) return <div className={`${panel} h-32 animate-pulse`} />;
   if (!items.length) return <Kosong icon="✅" judul="Tidak ada yang perlu direvisi" teks="Barang yang ditandai Mix di tab Input akan muncul di sini." />;
-  return <div className="space-y-3">{items.map((i) => <Kartu key={`${i.id}-${i.qty}`} item={i} toko={lists.customers.find((c: any) => c.id === i.order.customer_id)?.name ?? "?"} onSelesai={() => setUlang((n) => n + 1)} onPesan={onPesan} />)}</div>;
+  const orders = [...new Set<string>(items.map((i) => i.order.id))];
+  return (
+    <div className="space-y-3">
+      <p className="rounded-2xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm"><b className="text-xl">{items.length}</b> barang di <b>{orders.length}</b> order perlu direvisi</p>
+      {orders.map((id) => {
+        const g = items.filter((i) => i.order.id === id), o = g[0].order;
+        const toko = lists.customers.find((c: any) => c.id === o.customer_id)?.name ?? "?";
+        return (
+          <div key={id} className="space-y-2">
+            <button className={`${panel} flex w-full items-center justify-between gap-3 text-left`} aria-expanded={buka === id} onClick={() => setBuka(buka === id ? "" : id)}>
+              <span className="min-w-0"><span className="block break-words font-semibold">{toko}</span><span className="block text-xs text-slate-400">Order {tgl(o.order_date)} · {o.order_number}</span></span>
+              <span className="shrink-0 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-semibold">{g.length} revisi {buka === id ? "▴" : "▾"}</span>
+            </button>
+            {buka === id && <>
+              <div className="rounded-xl bg-slate-500/10 p-3"><p className="text-xs text-slate-400">Pesan WhatsApp</p><p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm">{o.raw_message}</p></div>
+              {g.map((i) => <Kartu key={`${i.id}-${i.qty}`} item={i} onSelesai={() => setUlang((n) => n + 1)} onPesan={onPesan} />)}
+            </>}
+          </div>
+        );
+      })}
+    </div>
+  );
 }

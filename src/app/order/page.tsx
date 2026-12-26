@@ -49,6 +49,7 @@ export default function OrderPage() {
   const [lines, setLines] = useState<any[]>([]);
   const [cek, setCek] = useState(false);
   const [varian, setVarian] = useState(-1);
+  const [perlu, setPerlu] = useState(0);
 
   // draf otomatis di perangkat ini, supaya tidak hilang bila pindah menu atau halaman tertutup
   const [siap, setSiap] = useState(false);
@@ -73,6 +74,11 @@ export default function OrderPage() {
       else localStorage.removeItem(DRAF);
     } catch { /* penyimpanan browser penuh atau diblokir */ }
   }, [siap, form, lines]);
+
+  // hitungan revisi diperbarui setiap pindah tab atau ada perubahan
+  useEffect(() => {
+    api("revisi?hitung=1").then((r) => setPerlu(r.barang)).catch(() => {});
+  }, [tab, toast]);
 
   const find = useCallback(async (id: string) => setHasil(id ? await api(`orders?id=${id}`) : null), []);
   // sinkron hanya lewat tombol
@@ -173,7 +179,7 @@ export default function OrderPage() {
       <PageHeader crumb="CRM / Order" title="Order Toko" sub={sync || msg || "Order WhatsApp dan realisasinya"}>
         <button className="btn-ink" disabled={sync.startsWith("Mengambil")} onClick={() => perbarui()}>{sync.startsWith("Mengambil") ? "Menyinkronkan…" : "↻ Sinkron"}</button>
       </PageHeader>
-      <FilterPills id="order-tab" size="sm" className="w-full !flex-nowrap overflow-x-auto sm:w-fit [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:!px-1 max-sm:[&>*]:!text-xs sm:[&>*]:!px-6" value={tab} onChange={setTab} items={[{ key: "ringkasan", label: "Ringkasan" }, { key: "input", label: "Input" }, { key: "cek", label: "Cek" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Harian" }, { key: "revisi", label: "Revisi" }]} />
+      <FilterPills id="order-tab" size="sm" className="w-full !flex-nowrap overflow-x-auto sm:w-fit [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:!px-1 max-sm:[&>*]:!text-xs sm:[&>*]:!px-6" value={tab} onChange={setTab} items={[{ key: "ringkasan", label: "Ringkasan" }, { key: "input", label: "Input" }, { key: "cek", label: "Cek" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Harian" }, { key: "revisi", label: perlu ? `Revisi (${perlu})` : "Revisi" }]} />
       {msg && <p className="text-sm text-slate-400">{msg}</p>}
 
       {lists && tab === "input" && (

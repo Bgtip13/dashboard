@@ -22,7 +22,7 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
   const groups = [...new Set(items.map((i) => i.o.id))].map((id) => items.filter((i) => i.o.id === id)).sort((a, b) => b[0].o.order_date.localeCompare(a[0].o.order_date));
   const pages = Math.max(1, Math.ceil(groups.length / 10)), now = Math.min(page, pages - 1);
   const edit = (n: number, patch: object) => setDraft({ ...draft, items: draft.items.map((x: any, i: number) => (i === n ? { ...x, ...patch } : x)) });
-  const open = (o: any) => setDraft({ orderId: o.id, customerId: o.customer_id, orderDate: o.order_date, notes: o.notes ?? "", items: data.rawItems.filter((r: any) => r.order_id === o.id).map((r: any) => ({ id: r.id, productId: r.product_id, qty: Number(r.ordered_qty), unit: r.original_unit })) });
+  const open = (o: any) => setDraft({ pesan: o.raw_message, orderId: o.id, customerId: o.customer_id, orderDate: o.order_date, notes: o.notes ?? "", items: data.rawItems.filter((r: any) => r.order_id === o.id).map((r: any) => ({ id: r.id, raw: r.raw_product_name, mix: !r.product_id, productId: r.product_id, qty: Number(r.ordered_qty), unit: r.original_unit })) });
 
   if (!groups.length) return <p className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-6 text-center text-sm text-slate-400">Tidak ada order yang cocok.</p>;
   return (
@@ -41,11 +41,14 @@ export function OrderList({ items, data, send }: { items: any[]; data: any; send
             </button>
             {buka !== o.id ? null : draft?.orderId === o.id ? (
               <div className="space-y-2">
+                <div className="rounded-xl bg-slate-500/10 p-3"><p className="text-xs text-slate-400">Pesan WhatsApp</p><p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm">{draft.pesan}</p></div>
                 <div><p className="mb-1 text-xs text-slate-400">Nama toko</p><Pick options={data.customers} value={draft.customerId} placeholder="Ketik nama toko" onPick={(customerId) => setDraft((d: any) => ({ ...d, customerId }))} /></div>
                 <DateInput value={draft.orderDate} onChange={(orderDate) => setDraft((d: any) => ({ ...d, orderDate }))} />{" "}
                 <input className={field} placeholder="Catatan" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
                 {draft.items.map((l: any, n: number) => (
-                  <div key={l.id ?? n} className="flex flex-wrap gap-2">
+                  <div key={l.id ?? n} className={`flex flex-wrap gap-2 rounded-2xl border p-3 ${l.mix && !l.productId ? "border-amber-500" : "border-white/10"}`}>
+                    <p className="w-full break-words font-semibold">{n + 1}. {l.raw && l.raw !== "(manual)" ? l.raw : "Baris tambahan"}{l.mix && <span className="ml-2 rounded-full bg-amber-500/20 px-2 text-xs">Mix</span>}</p>
+                    {l.mix && !l.productId && <p className="w-full text-xs text-slate-400">Pilih barang bila sudah pasti, atau biarkan kosong agar tetap Mix.</p>}
                     <div className="w-full"><ProductPicker products={data.products} raw={data.rawItems.find((r: any) => r.id === l.id)?.raw_product_name ?? ""} value={l.productId} onPick={(productId) => edit(n, { productId })} /></div>
                     <input type="number" min="0" className={`${field} w-20`} value={l.qty || ""} onChange={(e) => edit(n, { qty: Number(e.target.value) })} />
                     <button className={btn} onClick={() => setDraft({ ...draft, items: draft.items.filter((_: any, i: number) => i !== n) })}>Hapus item</button>
