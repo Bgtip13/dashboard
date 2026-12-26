@@ -1,5 +1,6 @@
 import { fetchProdukBulan } from "@/lib/produk";
 import { toUnit } from "@/lib/order/engine";
+import { tambahDariPenjualan } from "@/lib/order/tambahan";
 import { persist } from "@/lib/order/persist";
 import { lupakanMaster, pencariToko } from "@/lib/order/toko";
 import { all, db, handle, ok, scan } from "@/lib/order/server";
@@ -61,6 +62,9 @@ export const POST = () => handle(async (user) => {
   for (let i = 0; i < gone.length; i += 200) ok(await db().from("sales_source_rows").update({ active: false }).in("id", gone.slice(i, i + 200)).select("id"));
   const log = { rows_read: rows.length, rows_new: baru, rows_updated: ubah, rows_invalid: invalid, rows_removed: gone.length, status: sheet.catatan.length ? "SEBAGIAN" : "OK", message: sheet.catatan.join("; "), created_by: user };
   ok(await db().from("sync_logs").insert(log).select("id"));
+  // gagal menambah tidak boleh menggagalkan sinkron
+  let tambahan = 0, tambahanGagal = "";
+  try { tambahan = await tambahDariPenjualan(user); } catch (e) { console.error(e); tambahanGagal = (e as Error).message; }
   await persist(user);
-  return log;
+  return { ...log, tambahan, tambahanGagal };
 });

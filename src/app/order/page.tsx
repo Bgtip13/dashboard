@@ -85,7 +85,7 @@ export default function OrderPage() {
       const log = await api("sync", {});
       buangCache();
       setSync(`Data penjualan: ${jam(new Date().toISOString())}`);
-      setToast({ text: `Sinkronisasi selesai: ${log.rows_new} baris baru, ${log.rows_updated} diperbarui.` });
+      setToast({ text: `Sinkronisasi selesai: ${log.rows_new} baris baru, ${log.rows_updated} diperbarui, ${log.tambahan} barang masuk ke order otomatis.${log.tambahanGagal ? ` Tambah otomatis gagal: ${log.tambahanGagal}` : ""}`, gagal: !!log.tambahanGagal });
       setLists(await api("master", { action: "lists" }));
     } catch (e) {
       setSync("Gagal sinkron");
