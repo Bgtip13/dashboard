@@ -20,11 +20,22 @@ function reason(i: Item & { pending: number; status: string }, sales: Sale[]) {
 
 /** Hanya order toko yang dicari, supaya tetap ringan walau datanya banyak. */
 export const GET = (req: Request) => handle(async () => {
-  if (new URL(req.url).searchParams.has("pending")) {
+  const q = new URL(req.url).searchParams;
+  if (q.has("pending") || q.has("semua")) {
     // hanya order, item, dan penjualan terkait: tanpa memuat seluruh produk
     const [orders, rows] = await Promise.all([all("orders"), all("order_items")]);
-    const { results } = compute([], [], await salesFor(orders, rows), orders, rows);
-    return { orders, itemOrder: Object.fromEntries(rows.map((i) => [i.id, i.order_id])), items: await beriEstimasi(results.filter((i) => i.status !== "CANCELLED")) };
+    // Cek Order: ambil juga penjualan toko pada tanggal ordernya, untuk baris "tambahan"
+    const pasang = new Set(orders.filter((o) => o.status !== "CANCELLED").map((o) => `${o.customer_id}|${o.order_date}`));
+    const tanggal = q.has("semua") ? [...new Set(orders.filter((o) => o.status !== "CANCELLED").map((o) => o.order_date))] : [];
+    const jual: Record<string, any>[] = [];
+    for (let n = 0; n < tanggal.length; n += 60)
+      for (let from = 0; ; from += 1000) {
+        const page = ok(await db().from("sales_source_rows").select("*").in("transaction_date", tanggal.slice(n, n + 60)).eq("active", true).order("id").range(from, from + 999));
+        jual.push(...page.filter((r) => pasang.has(`${r.customer_id}|${r.transaction_date}`)));
+        if (page.length < 1000) break;
+      }
+    const { results, luar } = compute([], [], [...(await salesFor(orders, rows)), ...jual], orders, rows);
+    return { luar: q.has("semua") ? luar.filter((x) => pasang.has(`${x.customerId}|${x.date}`)) : undefined, orders, itemOrder: Object.fromEntries(rows.map((i) => [i.id, i.order_id])), rawItems: q.has("semua") ? rows : undefined, items: await beriEstimasi(q.has("semua") ? results : results.filter((i) => i.status !== "CANCELLED")) };
   }
   const tanggal = new URL(req.url).searchParams.get("tanggal");
   if (tanggal && /^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {

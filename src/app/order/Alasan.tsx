@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { buangCache } from "./data";
 
-const PILIHAN = ["Stok kosong", "Stok kurang", "Dikirim menyusul", "Toko batal / kurangi", "Kendala pembayaran"];
+export const PILIHAN = ["Stok kosong", "Stok kurang", "Dikirim menyusul", "Toko batal / kurangi", "Kendala pembayaran"];
 
 /** Alasan satu barang, atau sekaligus beberapa barang (mis. semua yang belum di satu order). */
 export function Alasan({ ids, awal, label = "+ Alasan", onSimpan }: { ids: string[]; awal?: string | null; label?: string; onSimpan?: (teks: string) => void }) {

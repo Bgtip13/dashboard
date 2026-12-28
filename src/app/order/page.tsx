@@ -1,21 +1,19 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any -- data API order */
 import PageHeader from "@/components/PageHeader";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { FilterPills, FilterSearch } from "@/components/FilterBar";
+import { FilterPills } from "@/components/FilterBar";
 import { cekDuplikat } from "@/lib/order/reminder";
 import { norm } from "@/lib/order/engine";
 import { DateInput } from "./DateInput";
-import { OrderList } from "./OrderList";
-import { AreaFilter, diArea } from "./Nilai";
 import { Pending } from "./Pending";
 import { ambilPending, buangCache, simpanan } from "./data";
-import { Kosong, Ringkasan } from "./Ringkasan";
+import { Ringkasan } from "./Ringkasan";
 import { Revisi } from "./Revisi";
 import { Reminder } from "./Reminder";
 import { Laporan } from "./Laporan";
-import { Harian } from "./Harian";
+import { CekOrder } from "./CekOrder";
 import { LineEditor } from "./LineEditor";
 import { Pick } from "./Pick";
 
@@ -42,10 +40,7 @@ export default function OrderPage() {
     const t = setTimeout(() => setToast(null), toast.gagal ? 8000 : 4000);
     return () => clearTimeout(t);
   }, [toast]);
-  const [cari, setCari] = useState("");
-  const [toko, setToko] = useState("");
-  const [area, setArea] = useState("");
-  const [hasil, setHasil] = useState<any>(null);
+  const [awalCek, setAwalCek] = useState({ cari: "", tanggal: today() });
   const [form, setForm] = useState({ customerId: "", orderDate: today(), rawMessage: "" });
   const [lines, setLines] = useState<any[]>([]);
   const [cek, setCek] = useState(false);
@@ -80,7 +75,6 @@ export default function OrderPage() {
     api("revisi?hitung=1").then((r) => setPerlu(r.barang)).catch(() => {});
   }, [tab, toast]);
 
-  const find = useCallback(async (id: string) => setHasil(id ? await api(`orders?id=${id}`) : null), []);
   // sinkron hanya lewat tombol
   const perbarui = async () => {
     setSync("Mengambil penjualan terbaru dari spreadsheet…");
@@ -107,11 +101,6 @@ export default function OrderPage() {
     simpanan.lists = lists;
     try { localStorage.setItem("pcp-order-lists", JSON.stringify(lists)); } catch { /* penyimpanan penuh */ }
   }, [lists]);
-  useEffect(() => {
-    let aktif = true; // jawaban lama diabaikan bila toko sudah berganti
-    if (toko) api(`orders?id=${toko}`).then((r) => { if (aktif) setHasil(r); }).catch((e) => { if (aktif) setToast({ text: `Gagal memuat order: ${e.message}. Pilih toko lagi.`, gagal: true }); });
-    return () => { aktif = false; };
-  }, [toko, sync]);
 
   const run = async (fn: () => Promise<unknown>, done = "") => {
     setMsg("Memproses…");
@@ -162,29 +151,18 @@ export default function OrderPage() {
       ...lines.filter((l) => !l.mix && l.match.status !== "COCOK" && l.name).map((l) => api("master", { action: "alias", alias: l.name, productId: l.productId })),
       ...(head ? [api("master", { action: "customerAlias", alias: head, customerId: form.customerId })] : []),
     ]);
-    setHasil(null); setToko(form.customerId);
+    setAwalCek({ cari: lists.customers.find((c: any) => c.id === form.customerId)?.name ?? "", tanggal: "" });
     setLists((l: any) => ({ ...l, orderToko: [...new Set([...l.orderToko, form.customerId])] }));
     setLines([]); setForm({ customerId: "", orderDate: form.orderDate, rawMessage: blocks.slice(1).join("\n") });
     if (blocks.length === 1) setTab("cek");
   }, "Order berhasil disimpan.");
-
-  // semua kata yang diketik harus ada di nama toko, urutan bebas
-  const kata = norm(cari).split(" ").filter(Boolean);
-  const punya = new Set<string>(lists?.orderToko ?? []);
-  const cocok: any[] = (lists?.customers ?? []).filter((c: any) => kata.length > 0 && diArea(c, area) && kata.every((k) => norm(c.name).includes(k)))
-    .sort((a: any, b: any) => Number(punya.has(b.id)) - Number(punya.has(a.id)) || a.name.localeCompare(b.name));
-
-  const items = (hasil?.items ?? []).map((i: any) => {
-    const o = hasil.orders.find((x: any) => x.id === hasil.itemOrder[i.id]);
-    return { ...i, o, toko: lists?.customers.find((c: any) => c.id === i.customerId)?.name ?? "?", produk: produk(i.productId)?.name ?? `MIX: ${i.label}` };
-  });
 
   return (
     <div className="page-redesign module-workspace page-order relative space-y-5 py-5 sm:py-7">
       <PageHeader crumb="CRM / Order" title="Order Toko" sub={sync || msg || "Order WhatsApp dan realisasinya"}>
         <button className="btn-ink" disabled={sync.startsWith("Mengambil")} onClick={() => perbarui()}>{sync.startsWith("Mengambil") ? "Menyinkronkan…" : "↻ Sinkron"}</button>
       </PageHeader>
-      <FilterPills id="order-tab" size="sm" className="w-full !flex-nowrap overflow-x-auto sm:w-fit [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:!px-1 max-sm:[&>*]:!text-xs sm:[&>*]:!px-6" value={tab} onChange={setTab} items={[{ key: "ringkasan", label: "Ringkasan" }, { key: "input", label: "Input" }, { key: "cek", label: "Cek" }, { key: "pending", label: "Pending" }, { key: "harian", label: "Harian" }, { key: "reminder", label: "Reminder" }, { key: "laporan", label: "Laporan" }, { key: "revisi", label: perlu ? `Revisi (${perlu})` : "Revisi" }]} />
+      <FilterPills id="order-tab" size="sm" className="w-full !flex-nowrap overflow-x-auto sm:w-fit [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap [&>*]:!px-1 max-sm:[&>*]:!text-xs sm:[&>*]:!px-6" value={tab} onChange={setTab} items={[{ key: "ringkasan", label: "Ringkasan" }, { key: "input", label: "Input" }, { key: "cek", label: "Cek Order" }, { key: "pending", label: "Pending" }, { key: "reminder", label: "Reminder" }, { key: "laporan", label: "Laporan" }, { key: "revisi", label: perlu ? `Revisi (${perlu})` : "Revisi" }]} />
       {msg && <p className="text-sm text-slate-400">{msg}</p>}
 
       {lists && tab === "input" && (
@@ -216,34 +194,12 @@ export default function OrderPage() {
         </section>
       )}
 
-      {lists && tab === "cek" && !toko && <>
-        <FilterSearch className="w-full" value={cari} onChange={setCari} placeholder="🔍 Ketik nama toko…" />
-        <AreaFilter id="area-cek" customers={lists.customers} value={area} onChange={setArea} />
-        {cocok.length === 0 && <Kosong icon={kata.length ? "🔍" : "🏪"} judul={kata.length ? "Toko tidak ditemukan" : "Cari toko"} teks={kata.length ? "Coba kata lain atau pilih area Semua." : "Ketik nama toko untuk melihat daftar order dan realisasinya."} />}
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {cocok.slice(0, 30).map((c) => (
-            <button key={c.id} className="flex w-full justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left" onClick={() => { setHasil(null); setToko(c.id); }}>
-              <span>{c.name}</span><span className="shrink-0 text-xs text-slate-400">{punya.has(c.id) ? "ada order ›" : "belum ada order"}</span>
-            </button>
-          ))}
-        </div>
-      </>}
-      {lists && tab === "cek" && toko && <>
-        <button className="btn-ghost" onClick={() => { setToko(""); setHasil(null); }}>← Cari toko lain</button>
-        <h2 className="text-xl font-medium">{lists.customers.find((c: any) => c.id === toko)?.name}</h2>
-        {hasil ? <OrderList onMuat={() => run(() => find(toko), "Alasan tersimpan.")} items={items} data={{ ...hasil, products: lists.products, customers: lists.customers }} send={(url, body) => run(async () => { await api(url, body);
-          const baru = (body as { customerId?: string }).customerId;
-          if (baru && baru !== toko) {
-            setLists((l: any) => ({ ...l, orderToko: [...new Set([...l.orderToko, baru])] }));
-            setHasil(null); setToko(baru);
-          } else await find(toko); }, ({ delete: "Order dihapus.", cancel: "Order dibatalkan." } as Record<string, string>)[(body as { action: string }).action] ?? "Perubahan disimpan.")} /> : <p className="text-sm text-slate-400">Memuat order…</p>}
-      </>}
+      {lists && tab === "cek" && <CekOrder lists={lists} versi={sync} awal={awalCek} onPesan={(text, gagal) => setToast({ text, gagal })} />}
       {lists && tab === "ringkasan" && <Ringkasan lists={lists} versi={sync} onBuka={setTab} />}
       {!lists && <div className="h-48 animate-pulse rounded-[1.6rem] border border-white/10 bg-white/[0.04]" />}
       {lists && tab === "revisi" && <Revisi lists={lists} versi={sync} onPesan={(text, gagal) => setToast({ text, gagal })} />}
       {lists && tab === "reminder" && <Reminder lists={lists} versi={sync} />}
       {lists && tab === "laporan" && <Laporan lists={lists} versi={sync} />}
-      {lists && tab === "harian" && <Harian lists={lists} versi={sync} awal={today()} onPesan={(text, gagal) => setToast({ text, gagal })} />}
       {lists && tab === "pending" && <Pending lists={lists} versi={sync} />}
       {toast && createPortal(
         <div role="status" className={`fixed inset-x-4 bottom-28 sm:bottom-6 z-[100] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.gagal ? "bg-rose-600" : "bg-emerald-600"}`}>
