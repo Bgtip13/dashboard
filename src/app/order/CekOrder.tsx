@@ -87,7 +87,7 @@ export function CekOrder({ lists, versi, awal, onPesan }: { lists: any; versi: s
   }).flatMap((o: any) => (baris.get(o.id) ?? []).flatMap((r) => {
     const p = produk.get(r.product_id), i = item.get(r.id), t = toko.get(o.customer_id);
     if (!i || !(i.pending > 0) || (brand && p?.brand !== brand) || (kategori && p?.category !== kategori)) return [];
-    return [[tgl(o.order_date), t?.name ?? "?", t?.area ?? "", p?.brand || "Tanpa brand", p?.category || "Tanpa kategori", p?.name ?? `MIX: ${r.raw_product_name}`, i.qty, i.fulfilled, i.pending, i.price == null || i.estimasi ? "" : Math.round(i.price * i.pending), r.alasan || "Belum diisi"]];
+    return [[tgl(o.order_date), t?.name ?? "?", t?.area ?? "", p?.brand || "Tanpa brand", p?.category || "Tanpa kategori", p?.name ?? `MIX: ${r.raw_product_name}`, i.qty, i.fulfilled, i.pending, i.status === "CANCELLED" || i.price == null || i.estimasi ? "" : Math.round(i.price * i.pending), i.status === "CANCELLED" ? `Dibatalkan${r.alasan ? `: ${r.alasan}` : ""}` : r.alasan || "Belum diisi"]];
   }));
   const unduh = () => {
     const judul = ["Tanggal order", "Petshop", "Area", "Brand", "Kategori", "Nama barang", "Qty order", "Supply", "Belum", "Nominal belum", "Alasan"];
@@ -139,7 +139,7 @@ export function CekOrder({ lists, versi, awal, onPesan }: { lists: any; versi: s
 
 /** Semua perubahan ditampung dulu, lalu disimpan sekali lewat tombol Simpan. */
 function Order({ order, rows, cocok, extra, cocokExtra, item, lists, onPesan, onSelesai }: { order: any; rows: any[]; extra: any[]; cocokExtra: (x: any) => boolean; cocok: (r: any) => boolean; item: Map<string, any>; lists: any; onPesan: Pesan; onSelesai: () => Promise<void> }) {
-  const kosong = { tanggal: order.order_date as string, toko: order.customer_id as string, alasan: {} as Record<string, string>, ubah: {} as Record<string, any[]>, hapus: [] as string[], baru: [] as any[] };
+  const kosong = { tanggal: order.order_date as string, toko: order.customer_id as string, alasan: {} as Record<string, string>, lain: [] as string[], ubah: {} as Record<string, any[]>, hapus: [] as string[], baru: [] as any[] };
   const [d, setD] = useState(kosong);
   const [proses, setProses] = useState(false);
   const [versi, setVersi] = useState(0);
@@ -155,6 +155,10 @@ function Order({ order, rows, cocok, extra, cocokExtra, item, lists, onPesan, on
     catch (e) { onPesan((e as Error).message, true); }
     setProses(false);
   };
+  const batalkan = (id: string, batal: boolean) => {
+    if (berubah) return onPesan("Simpan atau Batal dulu perubahan di order ini.", true);
+    if (window.confirm(batal ? "Batalkan barang ini?" : "Aktifkan lagi barang ini?")) void jalankan(() => kirim("batal", { itemId: id, batal }), batal ? "Barang dibatalkan." : "Barang diaktifkan lagi.");
+  };
   const hapusOrder = () => { if (window.confirm(`Hapus permanen order ${order.order_number}?`)) void jalankan(() => kirim("edit", { action: "delete", orderId: order.id }), "Order dihapus."); };
   const simpan = () => {
     const sisa = rows.filter((r) => !d.hapus.includes(r.id));
@@ -162,6 +166,7 @@ function Order({ order, rows, cocok, extra, cocokExtra, item, lists, onPesan, on
     const hasil = [...sisa.flatMap((r) => d.ubah[r.id] ?? [{ id: r.id, productId: r.product_id, mix: !r.product_id, qty: Number(r.ordered_qty), unit: r.original_unit }]), ...d.baru];
     if (!hasil.length) return hapusOrder();
     if (!d.tanggal || [...sisa.flatMap((r) => d.ubah[r.id] ?? []), ...d.baru].some(kurangBaris)) return onPesan("Lengkapi tanggal, nama barang, dan qty.", true);
+    if (d.lain.some((id) => !d.hapus.includes(id) && !d.alasan[id]?.trim())) return onPesan("Tulis dulu alasannya.", true);
     void jalankan(async () => {
       // alasan dulu: boleh disimpan tanpa hak admin. Satu kiriman per jenis alasan.
       for (const a of new Set(alasanBaru.map(([, a]) => a))) await kirim("alasan", { itemIds: alasanBaru.filter((x) => x[1] === a).map(([id]) => id), alasan: a });
@@ -188,21 +193,25 @@ function Order({ order, rows, cocok, extra, cocokExtra, item, lists, onPesan, on
         const nama = produk(r.product_id)?.name ?? `MIX: ${r.raw_product_name}`;
         const asli = r.raw_product_name !== "(manual)" ? r.raw_product_name : "";
         const alasan = d.alasan[r.id] ?? r.alasan ?? "";
+        const tulis = d.lain.includes(r.id), batal = i?.status === "CANCELLED";
         return (
           <div key={r.id} className="space-y-1 border-b border-white/10 pb-2">
             <div className={`${kolom} ${buang ? "line-through opacity-50" : ""}`}>
-              <div className="min-w-0 break-words"><p className="font-medium">{nama}</p>{asli && asli !== nama && <p className="text-xs text-slate-400">Sebelum dirapikan: {asli}</p>}</div>
-              <span className="text-right tabular-nums">{i?.qty ?? Number(r.ordered_qty)}</span><span className="text-right tabular-nums text-emerald-600">{i?.fulfilled ?? 0}</span><span className="text-right tabular-nums text-amber-600">{i?.pending ?? 0}</span>
+              <div className="min-w-0 break-words"><p className="font-medium">{nama}</p>{batal && <span className="inline-block rounded-full bg-rose-500/20 px-2 text-xs">Dibatalkan</span>}{asli && asli !== nama && <p className="text-xs text-slate-400">Sebelum dirapikan: {asli}</p>}</div>
+              <span className="text-right tabular-nums">{i?.qty ?? Number(r.ordered_qty)}</span><span className="text-right tabular-nums text-emerald-600">{i?.fulfilled ?? 0}</span><span className="text-right tabular-nums text-amber-600">{batal ? 0 : i?.pending ?? 0}</span>
             </div>
             {u && <LineEditor idPrefix={`ubah-${r.id}`} products={lists.products} lines={u} setLines={(f) => setD((x) => ({ ...x, ubah: { ...x.ubah, [r.id]: f(x.ubah[r.id] ?? []) } }))} />}
             <div className="flex items-center gap-2">
-              <select aria-label={`Alasan ${nama}`} className={`${field} flex-1`} disabled={buang} value={alasan} onChange={(e) => setD((x) => ({ ...x, alasan: { ...x.alasan, [r.id]: e.target.value } }))}>
+              <select aria-label={`Alasan ${nama}`} className={`${field} flex-1`} disabled={buang} value={tulis ? "__lain" : alasan} onChange={(e) => { const v = e.target.value; setD((x) => ({ ...x, alasan: { ...x.alasan, [r.id]: v === "__lain" ? "" : v }, lain: v === "__lain" ? [...x.lain, r.id] : x.lain.filter((l) => l !== r.id) })); }}>
                 <option value="">Pilih alasan</option>
                 {[...new Set([...PILIHAN, ...(r.alasan ? [r.alasan] : [])])].map((p) => <option key={p}>{p}</option>)}
+                <option value="__lain">Lainnya (tulis sendiri)…</option>
               </select>
+              <button className="btn-ghost shrink-0 text-xs" disabled={proses} onClick={() => batalkan(r.id, !batal)}>{batal ? "Aktifkan" : "Batalkan"}</button>
               <Ikon nama="edit" label={u ? "Batal edit" : "Edit barang"} onClick={() => setD((x) => { const ubah = { ...x.ubah }; if (ubah[r.id]) delete ubah[r.id]; else ubah[r.id] = [barisBaru({ key: r.id, id: r.id, raw: r.raw_product_name, label: r.raw_product_name, mix: !r.product_id, productId: r.product_id ?? "", qty: Number(r.ordered_qty), unit: r.original_unit })]; return { ...x, ubah }; })} />
               <Ikon nama={buang ? "batal" : "hapus"} label={buang ? "Urungkan hapus" : "Hapus barang"} bahaya={!buang} onClick={() => setD((x) => ({ ...x, hapus: buang ? x.hapus.filter((h) => h !== r.id) : [...x.hapus, r.id] }))} />
             </div>
+            {tulis && !buang && <input autoFocus aria-label={`Alasan lain untuk ${nama}`} placeholder="Tulis alasan…" maxLength={200} className={`${field} w-full`} value={alasan} onChange={(e) => setD((x) => ({ ...x, alasan: { ...x.alasan, [r.id]: e.target.value } }))} />}
           </div>
         );
       })}

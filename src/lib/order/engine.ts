@@ -19,9 +19,27 @@ export const toUnit = (u?: string | null) => {
   // satuan lain tetap dipakai apa adanya: hanya cocok bila penulisannya sama
   return UNITS[x.replace(/\.$/, "")] ?? x.replace(/\.$/, "").toUpperCase();
 };
+/** Samakan semua jenis ganti baris, termasuk pemisah tak terlihat dari salinan HP/laptop. */
+const rapikanBaris = (s: string) => s.replace(/\r\n?|[\u2028\u2029\u0085\v\f]/g, "\n");
+/** Baris "order bolt 10" adalah barang, bukan judul pesan baru. */
+const barangBerawalOrder = /^\s*order\b[^:\n]*\s\d+(?:[.,]\d+)?\s*(?:[a-z]+\.?)?\s*$/i;
+
+/** Pisahkan beberapa pesan yang ditempel sekaligus: tiap pesan diawali judul "Order <toko>". */
+export function pisahPesan(text: string) {
+  const out: string[] = [];
+  for (const baris of rapikanBaris(text).split("\n"))
+    if (!out.length || (/^\s*order\b/i.test(baris) && !barangBerawalOrder.test(baris))) out.push(baris);
+    else out[out.length - 1] += `\n${baris}`;
+  return out.length ? out : [""];
+}
+
 export function parseMessage(text: string) {
-  return text.replace(/^\s*order\b[^:\n]*:?/i, "").split(/[;\n]+|,(?!\d)/)
-    .map((raw) => raw.replace(/^\s*(?:[-*•]|\d+[.)](?=\s))\s*/, "").trim()).filter(Boolean)
+  // judul dibuang; tetapi "order bolt 10 pcs" di baris pertama tetap dibaca sebagai barang
+  const isi = rapikanBaris(text).trim();
+  const tanpaJudul = /^order\b[^:\n]*\s\d+(?:[.,]\d+)?\s*(?:pcs|pc|can|kaleng|pouch|sachet|sak|zak|karton|ctn|dus|box)\.?\s*(\n|$)/i.test(isi)
+    ? isi.replace(/^order\s+/i, "") : isi.replace(/^order\b[^:\n]*:?/i, "");
+  return tanpaJudul.split(/[;\n]+|,(?!\d)/)
+    .map((raw) => raw.replace(/^\s*(?:[-*•]|\d+[.)](?=\s))\s*/, "").replace(/^\s*order\s+(?=.*\d)/i, "").trim()).filter(Boolean)
     .map((raw) => {
       const end = raw.match(new RegExp(`^(.*?)\\s*[:=x]?\\s+(\\d+(?:[.,]\\d+)?)\\s*${UNIT}?\\.?$`, "i"));
       const start = raw.match(new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*${UNIT}\\s+(.+)$`, "i"));

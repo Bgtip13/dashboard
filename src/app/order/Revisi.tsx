@@ -27,6 +27,16 @@ function Kartu({ item, products, onSelesai, onPesan }: { item: any; products: an
     } catch (e) { onPesan((e as Error).message, true); }
     setProses(false);
   };
+  const batalkan = async () => {
+    if (!window.confirm(`Batalkan barang "${item.label}"?`)) return;
+    setProses(true);
+    try {
+      const r = await fetch("/api/order/batal", { method: "POST", body: JSON.stringify({ itemId: item.id, batal: true }) });
+      if (!r.ok) throw new Error((await r.json()).error);
+      buangCache(); onPesan("Barang dibatalkan."); onSelesai();
+    } catch (e) { onPesan((e as Error).message, true); }
+    setProses(false);
+  };
   return (
     <section className={`${panel} space-y-2`}>
       <p className="break-words font-semibold">{item.label} · {item.qty}</p>
@@ -45,6 +55,7 @@ function Kartu({ item, products, onSelesai, onPesan }: { item: any; products: an
       <p className="text-sm">Dipilih <b>{total}</b> dari {item.qty}</p>
       {total > 0 && total < item.qty && <label className="flex gap-2 text-sm"><input type="checkbox" checked={sisakan} onChange={(e) => setSisakan(e.target.checked)} />Sisa {item.qty - total} tetap menunggu</label>}
       <button className="btn-ink w-full" disabled={!total || proses} onClick={simpan}>{proses ? "Menyimpan…" : "Simpan revisi"}</button>
+      <button className="btn-ghost w-full text-rose-500" disabled={proses} onClick={batalkan}>Batalkan barang ini</button>
     </section>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { FilterPills } from "@/components/FilterBar";
 import { cekDuplikat } from "@/lib/order/reminder";
-import { norm } from "@/lib/order/engine";
+import { norm, pisahPesan } from "@/lib/order/engine";
 import { DateInput } from "./DateInput";
 import { Pending } from "./Pending";
 import { ambilPending, buangCache, simpanan } from "./data";
@@ -108,7 +108,7 @@ export default function OrderPage() {
   };
   const produk = (id: string) => lists?.products.find((p: any) => p.id === id);
   // beberapa pesan sekaligus: tiap pesan diawali "Order ...", diproses satu per satu
-  const blocks = form.rawMessage.split(/\n(?=\s*order\b)/i);
+  const blocks = pisahPesan(form.rawMessage);
 
   const analisis = () => {
     if (lines.length && !window.confirm("Rapikan ulang akan mengganti koreksi yang sudah dibuat. Lanjutkan?")) return;
@@ -174,6 +174,7 @@ export default function OrderPage() {
           {(form.rawMessage || lines.length > 0) && <p className="text-xs text-slate-400">Draf tersimpan otomatis di perangkat ini.</p>}
           <textarea className={`${field} !h-44 w-full py-3`} placeholder={"Tempel pesan WhatsApp di sini\nOrder Nama Toko:\nBolt ikan 10 pcs"} value={form.rawMessage} onChange={(e) => setForm({ ...form, rawMessage: e.target.value })} />
           <button className="btn-ink" disabled={!form.rawMessage.trim()} onClick={analisis}>Rapikan otomatis</button>
+          {blocks.length > 1 && <p className="text-xs text-amber-600">Terbaca {blocks.length} pesan order. Yang dirapikan pesan pertama dulu; berikutnya muncul setelah disimpan.</p>}
           {lines.length > 0 && <>
             <p className="border-t border-white/10 pt-3 text-sm font-semibold">2. Periksa {lines.length} barang lalu simpan</p>
             <div id="isi-toko" className={`flex flex-wrap gap-2 rounded-2xl ${cek && (!form.customerId || !form.orderDate) ? "p-2 ring-2 ring-rose-500" : ""}`}>
