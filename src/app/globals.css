@@ -756,6 +756,8 @@ html.print-mode .no-print { display: none !important; }
 html.print-mode .print-only { display: flex; }
 html.print-mode .shell-main, html.print-mode .shell-main--app { padding: 0 !important; margin: 0 !important; }
 html.png-mode .print-root { padding: 24px !important; background: #fff; }
+/* unduhan PNG satu area: tanpa tabel perbandingan seluruh area (blok terakhir) */
+html.print-mode .print-root .mx-satu-area > :last-child { display: none !important; }
 html.print-mode main > * { animation: none !important; }
 html.print-mode .print-root { width: var(--print-w, 1058px); zoom: var(--print-zoom, 1); display: flex; flex-direction: column; gap: 12px; padding: 0 !important; margin: 0; }
 html.print-mode .print-root > * { margin: 0 !important; }

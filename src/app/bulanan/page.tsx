@@ -121,7 +121,7 @@ function BulananPageContent() {
         </article>)}
       </section>
 
-      <section className="mx-card">
+      <section className={`mx-card ${area === "GLOBAL" ? "" : "no-print"}`}>
         <h2>Performa area</h2>
         {areaStats.map((a) => <div key={a.area} className={`mx-area ${area === a.area ? "is-selected" : ""}`}>
           <b>{a.area}</b>
@@ -131,7 +131,7 @@ function BulananPageContent() {
         </div>)}
       </section>
 
-      <section className="mx-details">
+      <section className={`mx-details ${area === "GLOBAL" ? "" : "mx-satu-area"}`}>
         <Detail title="Detail penjualan">
           <Facts items={[["PCP", sales.display], ["Aktual", rp(act)], ["Target", rp(tgt)], ["Kekurangan", rp(kejar)], ["Status", `${badge.emoji} ${badge.label}`]]} />
         </Detail>
