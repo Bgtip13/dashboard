@@ -8,7 +8,7 @@ export function useECharts(option: EChartsOption, deps: unknown[] = []) {
 
   useEffect(() => {
     if (!ref.current) return;
-    const c = echarts.init(ref.current);
+    const c = echarts.init(ref.current, undefined, { devicePixelRatio: Math.max(3, window.devicePixelRatio) });
     chart.current = c;
     // ResizeObserver: chart ikut menyesuaikan setiap ukuran kontainernya berubah (jendela, layout, dsb.)
     const ro = new ResizeObserver(() => c.resize());

@@ -1,80 +1,74 @@
+import { toBlob } from "html-to-image";
 import { previewTheme } from "@/app/providers";
 
-/** Area cetak A4 landscape dengan margin 8 mm, dalam px CSS (96 dpi), dikurangi sedikit ruang aman. */
-const MARGIN_MM = 8;
-const PAGE_W = 1058;
-const PAGE_H = 712;
-const DESKTOP_W = 1700;
+/** Lebar tata letak gambar (px CSS), sama dengan tampilan desktop. */
+const LEBAR = 1600;
+/** Batas piksel kanvas yang masih aman di HP (iOS ±16,7 juta). */
+const MAKS_PIKSEL = 16_000_000;
 
-const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Beri waktu React + ECharts menggambar ulang setelah ukuran/tema berubah. */
 async function settle(ms: number) {
-  await frame();
-  await frame();
+  await wait(50);
   window.dispatchEvent(new Event("resize"));
   await wait(ms);
 }
 
-/** Isi cap waktu/periode di elemen [data-print-*] langsung lewat DOM (bebas hydration mismatch). */
 function stamp() {
   const now = new Date();
   document.querySelectorAll("[data-print-time]").forEach((el) => {
-    el.textContent = `Dicetak ${now.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short" })}`;
+    el.textContent = `Dibuat ${now.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short" })}`;
   });
   document.querySelectorAll("[data-print-periode]").forEach((el) => {
     el.textContent = now.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
   });
 }
 
-/**
- * Cetak halaman aktif (elemen .print-root) memenuhi SATU lembar A4 landscape,
- * persis sesuai filter yang sedang dipilih di layar.
- * Alurnya: mode cetak (tema terang, tanpa sidebar/kontrol, lebar tetap) → ukur →
- * perkecil (zoom) bila terlalu tinggi/lebar → window.print() → pulihkan tampilan.
- */
-export async function cetakSatuHalaman(): Promise<void> {
+/** Nama file dari judul + filter aktif, mis. pencapaian-mingguan-area-global-minggu-m4.png */
+function namaFile(root: HTMLElement) {
+  const teks = [...root.querySelectorAll(".print-meta b, .print-chip")].map((e) => e.textContent ?? "").join(" ");
+  return `${teks.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "laporan"}.png`;
+}
+
+/** Simpan halaman aktif (.print-root) sebagai PNG resolusi tinggi sesuai filter di layar. */
+export async function simpanPng(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".print-root");
-  if (!root) { window.print(); return; }
-
+  if (!root) return;
   const html = document.documentElement;
-  const style = document.createElement("style");
-  style.id = "print-page-style";
-  style.textContent = `@page { size: A4 landscape; margin: ${MARGIN_MM}mm; }`;
-
-  let cleaned = false;
-  const cleanup = () => {
-    if (cleaned) return;
-    cleaned = true;
-    window.removeEventListener("afterprint", cleanup);
-    html.classList.remove("print-mode");
-    html.style.removeProperty("--print-w");
-    html.style.removeProperty("--print-zoom");
-    style.remove();
-    previewTheme(null);
-    window.dispatchEvent(new Event("resize"));
-  };
-
-  document.head.appendChild(style);
-  html.style.setProperty("--print-w", `${DESKTOP_W}px`);
-  html.style.setProperty("--print-zoom", "1");
-  html.classList.add("print-mode");
-  previewTheme(false);
-  stamp();
-  window.addEventListener("afterprint", cleanup);
+  const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  const viewportAsli = viewport?.content ?? "";
 
   try {
-    await settle(700);
-    // ukur pada skala 1, lalu perkecil secukupnya agar muat satu halaman
-    // lebar layout minimal selebar layar desktop supaya bentuk grafik/kartu sama seperti di layar
-    const z = Math.min(1, PAGE_H / root.scrollHeight, PAGE_W / Math.max(root.scrollWidth, DESKTOP_W));
-    html.style.setProperty("--print-zoom", z.toFixed(4));
-    html.style.setProperty("--print-w", `${(PAGE_W / z).toFixed(1)}px`);
-    await settle(500);
-    window.print();
-  } catch (e) {
-    cleanup();
-    throw e;
+    // di HP: paksa lebar desktop supaya tata letak mobile tidak ikut tergambar
+    if (viewport) viewport.content = `width=${LEBAR}`;
+    html.style.setProperty("--print-w", `${LEBAR}px`);
+    html.style.setProperty("--print-zoom", "1");
+    html.classList.add("print-mode", "png-mode");
+    previewTheme(false);
+    stamp();
+    await document.fonts.ready;
+    await settle(1500); // tunggu grafik & animasi angka selesai
+
+    const width = root.offsetWidth, height = root.scrollHeight;
+    const opsi = {
+      width, height, backgroundColor: "#ffffff",
+      pixelRatio: Math.min(3, Math.sqrt(MAKS_PIKSEL / (width * height))),
+    };
+    await toBlob(root, opsi); // pemanasan: Safari sering melewatkan font di percobaan pertama
+    const blob = await toBlob(root, opsi);
+    if (!blob) throw new Error("Gambar kosong");
+
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = namaFile(root);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  } finally {
+    html.classList.remove("print-mode", "png-mode");
+    html.style.removeProperty("--print-w");
+    html.style.removeProperty("--print-zoom");
+    if (viewport) viewport.content = viewportAsli;
+    previewTheme(null);
+    window.dispatchEvent(new Event("resize"));
   }
 }

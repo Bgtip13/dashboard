@@ -755,6 +755,7 @@ html.print-mode body > *:not(main):not(script) { display: none !important; }
 html.print-mode .no-print { display: none !important; }
 html.print-mode .print-only { display: flex; }
 html.print-mode .shell-main, html.print-mode .shell-main--app { padding: 0 !important; margin: 0 !important; }
+html.png-mode .print-root { padding: 24px !important; background: #fff; }
 html.print-mode main > * { animation: none !important; }
 html.print-mode .print-root { width: var(--print-w, 1058px); zoom: var(--print-zoom, 1); display: flex; flex-direction: column; gap: 12px; padding: 0 !important; margin: 0; }
 html.print-mode .print-root > * { margin: 0 !important; }
@@ -872,6 +873,3 @@ html.dark .page-monthly { --mx-fill:#dcf55f; }
 .mx-money { grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); }
 .mx-money dd { overflow-wrap:normal; white-space:nowrap; }
 
-/* CRM Order: satu daftar rapi selebar halaman */
-.order-grid { display:flex; flex-direction:column; gap:.65rem; }
-@media (min-width:1024px) { .page-order .text-xs, .page-order [class~="text-[11px]"] { font-size:.82rem; } }
