@@ -1,4 +1,4 @@
-import { NAMA_BULAN, type ProdukBulanData, type ProdukSemua } from "./produk";
+import { NAMA_BULAN, urutanBulan, type ProdukBulanData, type ProdukSemua } from "./produk";
 
 /**
  * Saran Produk per toko.
@@ -81,11 +81,10 @@ export function bulanRiwayat(
   semua: ProdukSemua | undefined, labelSekarang: string, n = BULAN_RIWAYAT,
 ): ProdukBulanData[] {
   if (!semua) return [];
-  const i = idxBulan(labelSekarang);
-  if (i < 1) return [];
+  const i = urutanBulan(labelSekarang);
   return semua.bulan
-    .filter((b) => { const k = idxBulan(b.label); return k >= i - n && k < i; })
-    .sort((a, b) => idxBulan(a.label) - idxBulan(b.label));
+    .filter((b) => { const k = urutanBulan(b.label); return k >= i - n && k < i; })
+    .sort((a, b) => urutanBulan(a.label) - urutanBulan(b.label));
 }
 
 type Bln = { qty: number; rp: number; last: string };

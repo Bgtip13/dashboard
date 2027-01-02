@@ -173,37 +173,58 @@ export async function fetchProdukSemuaBulan(): Promise<ProdukSemua> {
   return fetchProdukBulan();
 }
 
+/** Nomor urut bulan lintas tahun dari label "Januari 2027" (untuk urutan & riwayat). */
+export function urutanBulan(label: string): number {
+  const [nama, th] = label.split(" ");
+  return Number(th) * 12 + NAMA_BULAN.indexOf(nama);
+}
+
+/** Tahun terbanyak di kolom Tanggal; 0 bila tidak ada tanggal. */
+function tahunDariData(rows: ProdukRow[]): number {
+  const hitung = new Map<number, number>();
+  for (const r of rows) {
+    if (r.tanggal) { const y = +r.tanggal.slice(0, 4); hitung.set(y, (hitung.get(y) ?? 0) + 1); }
+  }
+  return [...hitung].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+}
+
+/**
+ * Nama tab yang dikenali: "Januari" (tahun dibaca dari kolom Tanggal) atau "Januari 2027".
+ * Semua 12 bulan diminta, supaya data tahun lalu tetap tampil setelah ganti tahun.
+ */
 export async function fetchProdukBulan(pilih?: number[]): Promise<ProdukSemua> {
   if (!SHEET_ID) throw new Error("NEXT_PUBLIC_SHEET_PRODUK_ID belum diisi (ID spreadsheet)");
   const now = new Date();
   const tahun = now.getFullYear();
-  // Bulan yang belum tiba tidak perlu diminta ke Google (hemat permintaan & waktu tunggu).
-  // Sidik jari + semua bulan berjalan diambil BERSAMAAN, bukan berurutan.
-  const diminta = NAMA_BULAN.map((_, i) => i).filter((i) => (pilih ? pilih.includes(i) : i <= now.getMonth()));
-  const bulanDiminta = diminta.map((i) => NAMA_BULAN[i]);
-  const [palsu, hasilAda] = await Promise.all([
+  const diminta = NAMA_BULAN.map((_, i) => i).filter((i) => !pilih || pilih.includes(i));
+  // Tab bertahun didahulukan, jadi menang bila bentrok dengan tab tanpa tahun.
+  const tabs = [
+    ...[tahun - 1, tahun].flatMap((th) => diminta.map((i) => ({ i, th, nama: `${NAMA_BULAN[i]} ${th}` }))),
+    ...diminta.map((i) => ({ i, th: 0, nama: NAMA_BULAN[i] })),
+  ];
+  const [palsu, hasil] = await Promise.all([
     getCsvText("__tab_tidak_ada__"),
-    paralel(bulanDiminta, 6, getCsvText),
+    paralel(tabs.map((t) => t.nama), 6, getCsvText),
   ]);
-  const hasil: Ambil[] = NAMA_BULAN.map((_, i) => hasilAda[diminta.indexOf(i)] ?? { text: null, status: "belum tiba" });
 
-  const bulan: ProdukBulanData[] = [];
+  const data = new Map<string, ProdukRow[]>();
   const catatan: string[] = [];
-  NAMA_BULAN.forEach((nama, i) => {
-    if (pilih && !pilih.includes(i)) return;
-    const { text, status } = hasil[i];
-    let alasan = "";
-    if (!text) alasan = `gagal dibaca (${status})`;
-    else if (palsu.text && text === palsu.text) alasan = "tab tidak ditemukan";
-    else {
-      const label = `${nama} ${tahun}`;
-      const rows = toRows(text, label);
-      if (rows.length > 0) { bulan.push({ label, rows }); return; }
-      alasan = "tab kosong / belum ada baris data";
-    }
-    // bulan yang belum tiba tidak perlu dilaporkan
-    if (i <= now.getMonth()) catatan.push(`${nama}: ${alasan}`);
+  tabs.forEach(({ i, th, nama }, k) => {
+    const { text, status } = hasil[k];
+    if (!text) { catatan.push(`${nama}: gagal dibaca (${status})`); return; }
+    if (palsu.text && text === palsu.text) return; // tab tidak ada
+    if (th && !palsu.text) return; // tanpa sidik jari, tab bertahun tidak bisa dipastikan ada
+    const rows = toRows(text, nama);
+    if (rows.length === 0) return;
+    const y = th || tahunDariData(rows) || (i <= now.getMonth() ? tahun : tahun - 1);
+    const label = `${NAMA_BULAN[i]} ${y}`;
+    if (data.has(label)) { catatan.push(`${nama}: dilewati, ${label} sudah ada dari tab lain`); return; }
+    data.set(label, rows.map((r) => ({ ...r, bulan: label })));
   });
+
+  const bulan: ProdukBulanData[] = [...data]
+    .map(([label, rows]) => ({ label, rows }))
+    .sort((a, b) => urutanBulan(a.label) - urutanBulan(b.label));
   if (bulan.length === 0) {
     throw new Error(`Tab bulan tidak terbaca. ${catatan.join("; ")}`);
   }
