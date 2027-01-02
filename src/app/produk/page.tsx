@@ -359,7 +359,11 @@ function ProdukPageContent() {
     const valuesRp: (number | null)[] = Array(12).fill(null);
     const valuesQty: (number | null)[] = Array(12).fill(null);
     const cocok = new Set<string>();
+    // Grafik Jan–Des menampilkan satu tahun: tahun dari bulan yang dipilih
+    const acuan = bulanEff === SEMUA_BULAN ? semua?.bulan.at(-1)?.label : bulanEff;
+    const tahunTren = acuan?.split(" ")[1] ?? "";
     for (const b of semua?.bulan ?? []) {
+      if (!b.label.endsWith(tahunTren)) continue;
       const idx = NAMA_BULAN.findIndex((n) => b.label.startsWith(n));
       if (idx === -1) continue;
       let sumRp = 0, sumQty = 0;
@@ -397,7 +401,7 @@ function ProdukPageContent() {
     const delta = hitungDelta(values);
     const deltaDual = dual ? { penjualan: hitungDelta(valuesRp), qty: hitungDelta(valuesQty) } : null;
     return { config, jumlahBarang: cocok.size, delta, deltaDual };
-  }, [semua, areaEff, kategoriEff, brandEff, barangEff, tokoEff, urut, trenCari]);
+  }, [bulanEff, semua, areaEff, kategoriEff, brandEff, barangEff, tokoEff, urut, trenCari]);
 
   // Tren PER HARI pada rentang tanggal terpilih (tambahan; tren bulanan di atas tidak berubah).
   // Memakai semua tab bulan, jadi rentang boleh melewati pergantian bulan. Ikut filter Area/Kategori/Brand/Toko
